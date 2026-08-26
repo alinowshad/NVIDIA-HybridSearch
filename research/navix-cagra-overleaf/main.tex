@@ -1,0 +1,303 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=0.85in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{hyperref}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+
+\definecolor{navy}{HTML}{153A5B}
+\definecolor{blue}{HTML}{1F77B4}
+\definecolor{green}{HTML}{2E8B57}
+\definecolor{orange}{HTML}{D97904}
+\definecolor{lightgray}{HTML}{E8EDF1}
+\definecolor{darkgray}{HTML}{5B6570}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=navy,
+  urlcolor=blue,
+  pdftitle={One-Graph GPU Hybrid Search: CAGRA with NaviX-Style Traversal}
+}
+\setlist[itemize]{leftmargin=1.35em,itemsep=0.3em,topsep=0.3em}
+\setlist[enumerate]{leftmargin=1.65em,itemsep=0.45em,topsep=0.3em}
+
+\title{One-Graph GPU Hybrid Search\\[0.35em]
+\large CAGRA with NaviX-Style Filtered Traversal}
+\author{Algorithm explainer}
+\date{August 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+This document explains the proposed hybrid-search method in plain language. It keeps one global
+CAGRA vector graph for all data, and applies the query's label filter while searching. Where a
+local graph region contains many allowed vectors, it moves directly through that region. Where
+the region is mostly disallowed, it temporarily crosses disallowed vectors as bridges to discover
+allowed vectors two hops away. The GPU implementation performs these decisions and expansions
+cooperatively. It does not build a graph for every label and it does not run one search per label.
+\end{abstract}
+
+\section{The problem}
+
+A hybrid vector query has two parts:
+
+\begin{itemize}
+  \item A \textbf{vector query}: find vectors close to the query embedding.
+  \item A \textbf{filter}: return only vectors whose labels satisfy the query.
+\end{itemize}
+
+For example, a query might ask for the ten closest images that have either label $A$ or label $B$.
+A normal vector graph search follows edges toward nearby vectors. Those edges can pass through many
+vectors that are not allowed by the filter. Refusing to enter every disallowed node can make the
+search get stuck before it reaches a good allowed region. Entering all disallowed nodes freely is
+slow.
+
+The key idea is to decide \emph{locally}: inspect the neighborhood being expanded right now. If
+allowed neighbors are common, follow them directly. If allowed neighbors are rare, use a
+disallowed node for a short bridge, but never return that node as an answer.
+
+\section{What the index stores}
+
+\begin{center}
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+Item & Meaning \\
+\midrule
+One global CAGRA graph & Every database vector is a node. Each node stores a fixed, small set of
+similar outgoing neighbors. The graph is built from vectors, not labels. \\
+Vector data & The embeddings used to decide which candidates are close to the query. \\
+Node labels & A compact mask says which labels each database vector has. \\
+Query label mask & A compact mask says which labels the query accepts. A node is eligible when
+its mask overlaps the query mask. \\
+Candidate set & A short list of good eligible nodes that may be expanded next or returned. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+The design deliberately has \textbf{one graph}. It avoids the memory, construction, and update
+cost of maintaining one graph per label. It also supports arbitrary label combinations at query
+time. Labels influence navigation, but do not change the stored graph.
+
+\section{A mental picture}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+  node distance=1.45cm,
+  every node/.style={circle,draw,minimum size=7mm,font=\small},
+  validnode/.style={fill=green!18,draw=green!65!black},
+  invalidnode/.style={fill=lightgray,draw=darkgray},
+  parent/.style={fill=blue!16,draw=blue!75!black},
+  edge/.style={-{Stealth[length=2mm]},thick,darkgray},
+  path/.style={-{Stealth[length=2mm]},thick,orange}]
+  \node[parent] (p) {current};
+  \node[validnode,right=of p,yshift=9mm] (a) {A};
+  \node[invalidnode,right=of p,yshift=-9mm] (b) {B};
+  \node[validnode,right=of b] (c) {C};
+  \node[validnode,right=of a] (d) {D};
+  \draw[edge] (p) -- (a);
+  \draw[edge] (p) -- (b);
+  \draw[edge] (a) -- (d);
+  \draw[path] (b) -- (c);
+  \node[align=left,draw=none,rectangle,below=12mm of b,font=\small,text width=10cm] {
+    Green nodes are eligible for the answer. Gray node B is not eligible, but it can be used as a
+    bridge to reach eligible node C. The orange edge is a two-hop recovery step; B itself is never
+    returned as a result.};
+\end{tikzpicture}
+\caption{A filter can make a nearby graph edge unusable as an answer while it remains valuable as
+a route to another allowed node.}
+\end{figure}
+
+\section{The NaviX idea}
+
+NaviX's central observation is that filter difficulty is \emph{local}, not only global. Two queries
+may each allow 6\% of the database, yet one is easy because allowed vectors lie near the query and
+the other is hard because allowed vectors lie behind a stretch of disallowed nodes. A single global
+selectivity number cannot distinguish those cases.
+
+For every node selected for expansion, the method counts how many direct graph neighbors are
+eligible. The count chooses one of three actions:
+
+\begin{center}
+\begin{tabularx}{\linewidth}{@{}p{0.24\linewidth}X@{}}
+\toprule
+Local situation & Search action \\
+\midrule
+Many direct neighbors are eligible & Keep and use eligible one-hop neighbors. There is no need for
+bridge work because the search already occupies a useful region. \\
+Moderately sparse neighborhood & \textbf{Directed two-hop}: consider disallowed one-hop neighbors
+as possible bridges, prioritize the bridges that are most relevant to the vector query, and expand
+only a small number of them. \\
+Very sparse neighborhood & \textbf{Full two-hop}: inspect bridge neighborhoods more broadly to
+recover allowed grandchildren that a narrow bridge selection might miss. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+A commonly used NaviX threshold is 40\% allowed direct neighbors. It is a policy setting, not a
+fundamental requirement. Its purpose is to avoid paying the cost of two-hop exploration when
+one-hop filtered navigation is already well connected.
+
+\section{Search algorithm, step by step}
+
+The following sequence is repeated until normal CAGRA stopping rules decide that enough good
+candidates have been found.
+
+\begin{enumerate}
+  \item \textbf{Start from seeds.} CAGRA begins from a small number of entry nodes. Their vector
+  distances to the query determine the first nodes to expand.
+
+  \item \textbf{Choose current parents.} CAGRA selects a small group of promising nodes. In the
+  evaluated setup, four parents are expanded together.
+
+  \item \textbf{Inspect the direct edges.} For every direct neighbor of each parent, evaluate the
+  query filter. This divides the neighbors into eligible direct candidates and ineligible possible
+  bridges.
+
+  \item \textbf{Measure local density.} Count eligible direct neighbors per parent. A high count
+  means direct filtered traversal should work. A low count means that taking only direct allowed
+  edges risks cutting off a useful part of the graph.
+
+  \item \textbf{Keep direct eligible candidates.} Insert eligible direct neighbors into the
+  candidate set. Remove repeated node IDs so that several graph paths cannot consume the same
+  limited search capacity.
+
+  \item \textbf{Use a bridge only when needed.} For a sparse parent, inspect neighbors of an
+  ineligible first-hop node. An eligible grandchild is added to the same candidate set. The
+  ineligible bridge is used to navigate only; it is never an answer.
+
+  \item \textbf{Score and rank survivors.} Compute distance from the query only for candidates
+  that survived the filter and duplicate check. CAGRA keeps the best internal pool, which becomes
+  the parent set for later iterations.
+
+  \item \textbf{Return the closest eligible vectors.} The final top-$k$ output contains only
+  candidates that satisfy the filter.
+\end{enumerate}
+
+\section{How this maps to a GPU}
+
+The GPU preserves the same logic, but performs the fixed graph-edge work in parallel. One
+cooperative GPU thread block handles one query's local expansion. Threads in the block divide the
+edges between themselves and exchange short-lived information in fast on-chip memory.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw,rounded corners=2pt,minimum height=10mm,align=center,font=\small,fill=lightgray},
+  gpu/.style={box,fill=blue!12,draw=blue!75!black},
+  keep/.style={box,fill=green!16,draw=green!65!black},
+  bridge/.style={box,fill=orange!18,draw=orange!80!black},
+  arrow/.style={-{Stealth[length=2mm]},thick,navy}]
+  \node[gpu] (parents) {4 current parents};
+  \node[gpu,right=7mm of parents] (first) {256 first-hop edges\\checked in parallel};
+  \node[gpu,right=7mm of first] (split) {eligible or\\bridge?};
+  \node[keep,below=10mm of split] (direct) {keep eligible\\direct nodes};
+  \node[bridge,above=10mm of split] (twohop) {for sparse parents:\\inspect two-hop nodes};
+  \node[keep,right=7mm of split] (pool) {one shared candidate pool\\remove duplicates};
+  \node[gpu,right=7mm of pool] (rank) {distance, rank,\\continue CAGRA};
+  \draw[arrow] (parents) -- (first);
+  \draw[arrow] (first) -- (split);
+  \draw[arrow] (split) -- (direct);
+  \draw[arrow] (split) -- (twohop);
+  \draw[arrow] (direct) -| (pool);
+  \draw[arrow] (twohop) -| (pool);
+  \draw[arrow] (pool) -- (rank);
+\end{tikzpicture}
+\caption{Conceptual GPU expansion for one query. Fixed work sizes make this part of the search
+regular enough for parallel execution.}
+\end{figure}
+
+In the measured configuration, a parent has 64 graph edges and the search width is four. The GPU
+therefore checks up to $4 \times 64 = 256$ direct neighbors at once. The important GPU choices are:
+
+\begin{itemize}
+  \item \textbf{Compact filter check.} The query label mask is reused while the block checks its
+  neighbors. Each node needs a small mask-overlap decision.
+  \item \textbf{Parallel direct-edge inspection.} Threads check direct edges together rather than
+  one edge at a time.
+  \item \textbf{Local staging.} The first-hop decisions remain in fast shared memory while the
+  block decides which bridges need a second hop. The direct-edge work is not repeated.
+  \item \textbf{Warp-sized bridge scans.} A group of 32 threads reads a bridge's second-hop row in
+  chunks and immediately compacts eligible grandchildren.
+  \item \textbf{One shared candidate pool.} Direct and two-hop eligible nodes enter one bounded
+  pool. A strong parent can use capacity that a weak parent leaves unused.
+  \item \textbf{Duplicate removal before distance work.} The same node may be reachable through
+  many edges. It is accepted only once before vector distance is calculated.
+  \item \textbf{CAGRA retains ranking control.} The NaviX-style part changes how candidates are
+  discovered. CAGRA's ordinary ranking decides which eligible candidates remain most promising.
+\end{itemize}
+
+\section{What the current GPU version implements}
+
+The current CAGRA implementation captures the key NaviX principle: use direct eligible edges in
+dense regions and use ineligible nodes as short bridges in sparse regions. It has a single global
+graph, query-specific filtering, valid-only results, and parallel two-hop recovery.
+
+For recall, the current version uses a \textbf{full two-hop fallback} for sparse parents. It can scan
+an entire 64-neighbor second-hop row for each rejected direct edge, then stop when its bounded
+candidate buffer is full. This is effective for recall, but it is the main throughput cost.
+
+The original NaviX policy also has \textbf{directed two-hop} mode. That mode ranks possible bridges
+by vector relevance and expands only a small selected subset. This is the missing speed-oriented
+branch in the present GPU version. Adding it does not change the one-graph idea; it completes the
+three-way NaviX decision policy.
+
+\section{What internal top-$k$ means}
+
+The final request can be for $k=10$ answers, but graph search needs a larger working set to avoid
+committing too early. \emph{Internal top-$k$} is that working-set size, not the number of returned
+answers. A larger pool usually improves recall because more routes survive, but costs extra
+distance work, ranking, and future expansion.
+
+The GPU collector can temporarily hold up to 256 discovered candidates in the evaluated setup
+(four parents times 64 edges). CAGRA then selects the configured internal pool, such as 64, for
+normal iterative search. A true internal pool of 64 can therefore still benefit from a wider
+cooperative candidate-discovery stage.
+
+\section{Measured SIFT1M example}
+
+The table below uses one global CAGRA graph, 256 SIFT1M queries, final $k=10$, search width four,
+approximately 6.41\% eligible vectors per query, full two-hop recovery, and exact filtered ground
+truth. QPS is logical filtered queries per second from GPU search timing.
+
+\begin{center}
+\begin{tabular}{rrrr}
+\toprule
+Internal top-$k$ & Recall@10 & Latency for 256 queries & QPS \\
+\midrule
+16  & 0.9766 & 2.7563 ms  & 92,878 \\
+32  & 0.9855 & 3.5082 ms  & 72,972 \\
+64  & 0.9895 & 7.1666 ms  & 35,721 \\
+128 & 0.9855 & 12.4577 ms & 20,550 \\
+256 & 0.9852 & 25.4354 ms & 10,065 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+At internal top-$k=64$, the current version reaches recall@10 of 0.9895 with only eligible
+results. Its 35,721 QPS is below the earlier proposal-table figure of 81,142 QPS at a similar
+recall. A like-for-like speed claim needs the same GPU, query batch, label workload, threshold,
+and timing scope. Still, the recall-first full two-hop scan is the main implementation target for
+improvement.
+
+\section{The full story in five lines}
+
+\begin{enumerate}
+  \item Build one vector-similarity graph for the entire collection.
+  \item At query time, test whether encountered nodes satisfy the query labels.
+  \item In a label-dense region, follow eligible direct edges.
+  \item In a label-sparse region, cross disallowed nodes for one extra hop to recover eligible
+  candidates.
+  \item On the GPU, run edge checks, bridge scans, duplicate removal, and candidate collection
+  cooperatively, then let CAGRA rank the survivors.
+\end{enumerate}
+
+\end{document}

@@ -1,0 +1,11 @@
+{
+  "_metric": [
+    {
+      "metric_tag": "l2",
+      "jit_metric_tag": "tag_metric_l2",
+      "query_type": "float",
+      "query_abbrev": "f"
+    }
+  ],
+  "_distance": [{"distance_type": "float", "distance_abbrev": "f"}]
+}
