@@ -1,5 +1,0 @@
-# Configuration file for Python coverage tests
-[run]
-source = cuvs_bench
-disable_warnings = module-not-measured
-                   no-data-collected

@@ -1,0 +1,71 @@
+{
+  "variant": "ZIP generic predicate engine; matched original-order 10k 50/50 single-tag/two-tag AND workload",
+  "queries": 10000,
+  "cap": 24,
+  "width": 4,
+  "emit_cap": 76,
+  "edge_bits": 32,
+  "caller_qps": 615291.773,
+  "resident_qps": 630180.091,
+  "caller_ms": 16.252452,
+  "resident_ms": 15.8684797,
+  "mixed_recall_at_10_pct": 88.394,
+  "single_tag_recall_at_10_pct": 96.772,
+  "two_tag_and_recall_at_10_pct": 80.016,
+  "filter_violations": 0,
+  "eligible_outputs_checked": 100000,
+  "mean_iterations": 16.7089,
+  "timings": {
+    "schema_version": "g0_guided_seeds_timings_v1",
+    "run_name": "generic_matched_full10k_mix",
+    "arm_id": "B",
+    "block_id": 0,
+    "protocol_sha256": "beaacde2de9bac7783e13c76e5f11ff30276c590a79d4abdce75a06aba59774b",
+    "seed_mode": "guided",
+    "timing_mode": "complete-batch",
+    "queries": 10000,
+    "warmup": 2,
+    "repetitions": 5,
+    "cap": 24,
+    "median_convention": "ordinary_even_length_average_of_middle_pair",
+    "median_caller_batch_ms": 16.252452,
+    "caller_batch_qps": 615291.773,
+    "median_resident_pipeline_ms": 15.8684797,
+    "resident_pipeline_qps": 630180.091,
+    "median_original_search_ms": null,
+    "original_search_qps": null,
+    "repetitions_records": [
+      {
+        "repetition": 0,
+        "caller_batch_ms": 16.249884,
+        "resident_pipeline_ms": 15.8634243,
+        "original_search_ms": null
+      },
+      {
+        "repetition": 1,
+        "caller_batch_ms": 16.251571,
+        "resident_pipeline_ms": 15.8684797,
+        "original_search_ms": null
+      },
+      {
+        "repetition": 2,
+        "caller_batch_ms": 16.275346,
+        "resident_pipeline_ms": 15.8875837,
+        "original_search_ms": null
+      },
+      {
+        "repetition": 3,
+        "caller_batch_ms": 16.273005,
+        "resident_pipeline_ms": 15.8923836,
+        "original_search_ms": null
+      },
+      {
+        "repetition": 4,
+        "caller_batch_ms": 16.252452,
+        "resident_pipeline_ms": 15.8674879,
+        "original_search_ms": null
+      }
+    ]
+  },
+  "recall_id_mapping_verified": true
+}

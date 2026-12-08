@@ -1,0 +1,130 @@
+{
+  "timings": {
+    "schema_version": "g0_guided_seeds_timings_v1",
+    "run_name": "verified-run",
+    "arm_id": "B",
+    "block_id": 0,
+    "protocol_sha256": "beaacde2de9bac7783e13c76e5f11ff30276c590a79d4abdce75a06aba59774b",
+    "seed_mode": "guided",
+    "timing_mode": "complete-batch",
+    "queries": 10000,
+    "warmup": 2,
+    "repetitions": 5,
+    "cap": 24,
+    "median_convention": "ordinary_even_length_average_of_middle_pair",
+    "median_caller_batch_ms": 16.297481,
+    "caller_batch_qps": 613591.757,
+    "median_resident_pipeline_ms": 15.9122238,
+    "resident_pipeline_qps": 628447.671,
+    "median_original_search_ms": null,
+    "original_search_qps": null,
+    "repetitions_records": [
+      {
+        "repetition": 0,
+        "caller_batch_ms": 16.33682,
+        "resident_pipeline_ms": 15.9562559,
+        "original_search_ms": null
+      },
+      {
+        "repetition": 1,
+        "caller_batch_ms": 16.297481,
+        "resident_pipeline_ms": 15.9122238,
+        "original_search_ms": null
+      },
+      {
+        "repetition": 2,
+        "caller_batch_ms": 16.262466,
+        "resident_pipeline_ms": 15.8758078,
+        "original_search_ms": null
+      },
+      {
+        "repetition": 3,
+        "caller_batch_ms": 16.266503,
+        "resident_pipeline_ms": 15.8800316,
+        "original_search_ms": null
+      },
+      {
+        "repetition": 4,
+        "caller_batch_ms": 16.376309,
+        "resident_pipeline_ms": 15.9962883,
+        "original_search_ms": null
+      }
+    ]
+  },
+  "correctness": [
+    {
+      "repetition": 0,
+      "recall_at_10_pct": {
+        "mixed": 88.374,
+        "one_tag": 96.738,
+        "two_tag_and": 80.01
+      },
+      "filter_violations": 0,
+      "duplicate_ids": 0,
+      "short_queries": 0,
+      "empty_queries": 0
+    },
+    {
+      "repetition": 1,
+      "recall_at_10_pct": {
+        "mixed": 88.381,
+        "one_tag": 96.744,
+        "two_tag_and": 80.018
+      },
+      "filter_violations": 0,
+      "duplicate_ids": 0,
+      "short_queries": 0,
+      "empty_queries": 0
+    },
+    {
+      "repetition": 2,
+      "recall_at_10_pct": {
+        "mixed": 88.396,
+        "one_tag": 96.79,
+        "two_tag_and": 80.002
+      },
+      "filter_violations": 0,
+      "duplicate_ids": 0,
+      "short_queries": 0,
+      "empty_queries": 0
+    },
+    {
+      "repetition": 3,
+      "recall_at_10_pct": {
+        "mixed": 88.35,
+        "one_tag": 96.702,
+        "two_tag_and": 79.998
+      },
+      "filter_violations": 0,
+      "duplicate_ids": 0,
+      "short_queries": 0,
+      "empty_queries": 0
+    },
+    {
+      "repetition": 4,
+      "recall_at_10_pct": {
+        "mixed": 88.401,
+        "one_tag": 96.804,
+        "two_tag_and": 79.998
+      },
+      "filter_violations": 0,
+      "duplicate_ids": 0,
+      "short_queries": 0,
+      "empty_queries": 0
+    }
+  ],
+  "recall_denominator": "10 per query; historical FP64 boundary-tie-aware comparison",
+  "input_sha256": {
+    "index": "df790cd9a160f2e03ef64d0fe1890bd4d81018da78a7eefdae11a34b24d36189",
+    "truth": "a97b629fc0dfe8c4da3ca36ad8f0b14eee77d3ff1d7553571eabebdef1634ef6",
+    "query_dnf": "ed4d6a3ba1af0074f4c40203868d764d10dc3af7ec449100588b1403b6980e1a",
+    "centroids": "c32f425fcc27c1cb612e269d3fd5bda06bdb542d7ff5bd49ba1472c936763d38",
+    "cluster_offsets": "5359d700f378fe767f9ff583f6c35bf133bdc4343f090fcf21c4e0f69e5ddd6b",
+    "dataset/base.spmat": "413a50a24e11637c37365da43f30b6370f617222f8f996599d64e8b619f8d380",
+    "dataset/query.fbin": "9b0082b67d0ac55b4c7d42216560344567ad87ce3e75a9d5214a0762f1c15d65",
+    "dataset/base.fbin": "5018044efb0626f87d6ec32c2d8cd708ecf9c69e44fb6502f8d574d9257e9938",
+    "dataset/query.spmat": "6cab44e5d1ce865fe59fd62785617decec837c8326dd63e5a7afb6ef0850b832"
+  },
+  "binary_sha256": "5e8b81f63624619a72bed09e729433ef63a9f973ff3e00cf1c04579881b3a44b",
+  "id_restoration": "offline reporting; excluded from binary caller timing"
+}

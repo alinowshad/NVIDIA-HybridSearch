@@ -1,0 +1,26 @@
+{
+  "clean_extraction_build": "passed",
+  "cpu_tests_passed": 17,
+  "cuda_toolkit": "12.9",
+  "gpu": "NVIDIA RTX A6000",
+  "cuda_architecture": 86,
+  "host_compiler": "GCC 13",
+  "base_vectors": 1000000,
+  "queries": 10000,
+  "warmups": 2,
+  "timed_repetitions": 5,
+  "caller_ms": 16.297481,
+  "caller_qps": 613591.757,
+  "resident_ms": 15.9122238,
+  "resident_qps": 628447.671,
+  "mean_recall_pct": {
+    "mixed": 88.3804,
+    "one_tag": 96.7556,
+    "two_tag_and": 80.0052
+  },
+  "filter_violations": 0,
+  "duplicate_ids": 0,
+  "validation_note": "Recall fluctuates around the historical reference. This validation does not establish both historical recall floors in every repetition.",
+  "dataset_included": false,
+  "index_included": false
+}
