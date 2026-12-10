@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the original-order full batch and validate every timed output."""
+"""Run a full original-order batch with a selected bridge-processing variant."""
 import argparse
 import json
 import subprocess
@@ -13,11 +13,14 @@ from baseline_predicates import read_dnf, read_numeric, matches, family
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--config', type=Path, required=True)
-    ap.add_argument('--binary', type=Path, default=Path('build/search_b_corrected'))
+    ap.add_argument('--binary', type=Path)
+    ap.add_argument('--variant', choices=('baseline', 'disabled', 'serial', 'compact', 'numeric-safe'), default='baseline')
     ap.add_argument('--output', type=Path, required=True)
     ap.add_argument('--expected-base', type=int, default=1000000)
     ap.add_argument('--expected-queries', type=int, default=10000)
     args = ap.parse_args()
+    if args.binary is None:
+        args.binary = Path('baseline/build/search_b_corrected' if args.variant == 'baseline' else 'build/search_b_compact')
     config = json.loads(args.config.read_text())
     paths = {k: (args.config.resolve().parent / v).resolve() for k, v in config.items()}
     dataset = paths['dataset']
@@ -45,6 +48,14 @@ def main():
                '--strict-unsorted-queries', '1', '--filter-mode', 'generic', '--query-dnf',
                str(paths['query_dnf']), '--edge-bits', '32', '--hop2-bloom', '0',
                '--centroids', str(paths['centroids']), '--cluster-offsets', str(paths['cluster_offsets'])]
+    if args.variant != 'baseline':
+        pruning = args.variant in ('serial', 'compact', 'numeric-safe')
+        compaction = {'compact': 1, 'numeric-safe': 2}.get(args.variant, 0)
+        command.extend(['--bridge-return-pruning', str(int(pruning)),
+                        '--bridge-queue-compaction', str(compaction),
+                        '--bridge-position-masks', '0', '--bridge-empty-pruning', '0',
+                        '--bridge-mask-budget-mib', '256', '--bridge-mask-attribute-major', '1',
+                        '--bridge-visit-trace', '0', '--local-lookup', '0', '--region-layout', 'none'])
     if numeric is not None:
         command.extend(['--base-num-attrs', str(paths['numeric'])])
     (args.output / 'command.json').write_text(json.dumps(command, indent=2) + '\n')
@@ -73,7 +84,7 @@ def main():
                             short_queries=short, empty_queries=empty))
     input_paths = {**{k: v for k, v in paths.items() if k != 'dataset'},
                    **{f'dataset/{p.name}': p for p in dataset.iterdir() if p.is_file()}}
-    summary = dict(timings=timings, correctness=records,
+    summary = dict(variant=args.variant, timings=timings, correctness=records,
                    recall_denominator='10 per query; historical FP64 boundary-tie-aware comparison',
                    input_sha256={k: sha256_file(v) for k, v in input_paths.items()},
                    binary_sha256=sha256_file(args.binary),

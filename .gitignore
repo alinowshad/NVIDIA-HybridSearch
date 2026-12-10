@@ -6,3 +6,5 @@ data/
 artifacts/
 runs/
 *.zip
+
+.pytest_cache/

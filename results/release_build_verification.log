@@ -1,0 +1,11 @@
+-- Configuring done (0.5s)
+-- Generating done (0.1s)
+-- Build files have been written to: /data1/ali/navix-compaction-github_20261210/build
+[100%] Built target search_b_compact
+[100%] Built target search_b_compact_profile
+[100%] Built target search_b_return
+[100%] Built target search_b_return_profile
+[100%] Built target search_b_corrected
+[100%] Built target search_b_profile
+[100%] Built target test_bridge_queue_compaction
+[100%] Built target build_cagra_index

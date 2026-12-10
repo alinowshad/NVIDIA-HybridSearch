@@ -17,6 +17,12 @@
 #endif
 
 #include "generic_predicate.cuh"
+#include "bridge_position_masks.cuh"
+#include "build_bridge_position_masks.hpp"
+#include "build_bridge_empty_rows.hpp"
+#ifndef NAVIX_BRIDGE_POSITION_MASKS
+#define NAVIX_BRIDGE_POSITION_MASKS 0
+#endif
 #include <cuda_runtime.h>
 #include <link.h>
 #include <sys/stat.h>
@@ -1427,6 +1433,7 @@ inline void build_generic_base_attrs_and_annotate_graph(
     uint32_t n_base,
     uint32_t edge_bits,
     bool build_hop2_bloom,
+    uint32_t hop2_group_size,
     uint32_t& out_num_attrs,
     uint32_t& out_words_per_attr,
     uint32_t& out_bloom_k12,
@@ -1435,7 +1442,8 @@ inline void build_generic_base_attrs_and_annotate_graph(
     std::vector<uint32_t>& out_attr_freq,
     std::vector<uint32_t>& h_graph,
     std::vector<uint64_t>& h_graph64,
-    std::vector<uint64_t>& h_hop2_bloom64) {
+    std::vector<uint64_t>& h_hop2_bloom64,
+    std::vector<uint64_t>& h_hop2_group_bloom64) {
   out_num_attrs = base_csr.ncol;
   out_words_per_attr = (n_base + 31u) >> 5u;
   h_attr_bitplanes.assign(static_cast<size_t>(out_num_attrs) * static_cast<size_t>(out_words_per_attr), 0u);
@@ -1454,7 +1462,7 @@ inline void build_generic_base_attrs_and_annotate_graph(
   std::vector<uint64_t> node_hop1_bit64;
   if (pack_bloom12) node_bloom_shifted.assign(n_base, 0u);
   if (use_edge64) node_bloom32.assign(n_base, 0u);
-  if (build_hop2_bloom) node_hop1_bit64.assign(n_base, 0ull);
+  if (build_hop2_bloom || hop2_group_size != 0u) node_hop1_bit64.assign(n_base, 0ull);
 
   for (uint32_t id = 0u; id < n_base; ++id) {
     uint32_t b12 = 0u;
@@ -1468,15 +1476,17 @@ inline void build_generic_base_attrs_and_annotate_graph(
       out_attr_freq[attr] += 1u;
       if (pack_bloom12) b12 |= navix_generic::generic_attr_bloom12(attr, out_bloom_k12);
       if (use_edge64) b32 |= navix_generic::generic_attr_bloom32(attr, out_bloom_k32);
-      if (build_hop2_bloom) h1_64 |= navix_generic::generic_attr_hop2_bit64(attr, out_num_attrs);
+      if (build_hop2_bloom || hop2_group_size != 0u) {
+        h1_64 |= navix_generic::generic_attr_hop2_bit64(attr, out_num_attrs);
+      }
     }
     if (pack_bloom12) node_bloom_shifted[id] = (b12 & 0xFFFu) << 20u;
     if (use_edge64) node_bloom32[id] = b32;
-    if (build_hop2_bloom) node_hop1_bit64[id] = h1_64;
+    if (build_hop2_bloom || hop2_group_size != 0u) node_hop1_bit64[id] = h1_64;
   }
 
   // Build 64-bit per-node 2-hop summary BEFORE annotating h_graph in place.
-  if (build_hop2_bloom) {
+  if (build_hop2_bloom || hop2_group_size != 0u) {
     h_hop2_bloom64.assign(n_base, 0ull);
     const size_t deg = (n_base > 0u) ? (h_graph.size() / static_cast<size_t>(n_base)) : 0u;
     for (uint32_t b = 0u; b < n_base; ++b) {
@@ -1489,6 +1499,32 @@ inline void build_generic_base_attrs_and_annotate_graph(
         }
       }
       h_hop2_bloom64[b] = h2;
+    }
+  }
+
+  if (hop2_group_size != 0u) {
+    const size_t deg = (n_base > 0u) ? (h_graph.size() / static_cast<size_t>(n_base)) : 0u;
+    if (deg != 32u || (deg % hop2_group_size) != 0u) {
+      throw std::runtime_error("Bridge group summaries require degree 32 and a group size that divides 32");
+    }
+    const size_t groups_per_row = deg / hop2_group_size;
+    h_hop2_group_bloom64.assign(static_cast<size_t>(n_base) * groups_per_row, 0ull);
+    for (uint32_t b = 0u; b < n_base; ++b) {
+      const size_t row_off = static_cast<size_t>(b) * deg;
+      const size_t summary_off = static_cast<size_t>(b) * groups_per_row;
+      for (size_t e = 0u; e < deg; ++e) {
+        const uint32_t nb = h_graph[row_off + e];
+        if (nb < n_base) {
+          h_hop2_group_bloom64[summary_off + e / hop2_group_size] |= node_hop1_bit64[nb];
+        }
+      }
+      uint64_t grouped_row_summary = 0ull;
+      for (size_t group = 0u; group < groups_per_row; ++group) {
+        grouped_row_summary |= h_hop2_group_bloom64[summary_off + group];
+      }
+      if (grouped_row_summary != h_hop2_bloom64[b]) {
+        throw std::runtime_error("Bridge group summaries do not reproduce the full-row summary");
+      }
     }
   }
 
@@ -1770,6 +1806,13 @@ struct SearchOptions {
   fs::path base_num_attrs;
   fs::path query_ranges;
   fs::path query_dnf;
+  fs::path region_offsets;
+  fs::path region_members;
+  fs::path region_tile_row_offsets;
+  fs::path seed_view_map;
+  uint32_t dump_routed_seeds = 0u;
+  fs::path twohop_feature_cache;
+  std::string twohop_feature_order = "feature";
   fs::path seeds_file;  // trace-only
   fs::path build_manifest;
   std::string expected_build_manifest_sha256;
@@ -1778,8 +1821,21 @@ struct SearchOptions {
   std::string timing_mode = "complete-batch";
   std::string filter_mode = "generic";  // "generic" (default) or "legacy"
   std::string cat_mode = "and";         // "and" (default) or "or"
+  std::string region_layout = "none";  // none, geometry, or feature ordering within regions
+  uint32_t local_lookup = 0u;
+  uint32_t local_tile_budget = 4u;
+  uint32_t local_bridge_threshold = 0u;
+  uint32_t local_exact_masks = 0u;
   uint32_t edge_bits = 32u;             // 32 (20b ID + 12b Bloom) or 64 (32b ID + 32b Bloom)
   uint32_t hop2_bloom = 0u;             // 1 => precompute 64-bit per-node 2-hop Bloom summary to skip empty Stage-D bridges
+  uint32_t bridge_position_masks = 0u;
+  uint32_t bridge_empty_pruning = 0u;
+  uint32_t bridge_return_pruning = 0u;
+  uint32_t bridge_queue_compaction = 0u;
+  uint32_t bridge_visit_trace = 0u;
+  uint32_t bridge_mask_budget_mib = 256u;
+  uint32_t bridge_mask_attribute_major = 0u;
+  uint32_t hop2_group_size = 0u;        // 4, 8, or 16 => summarize bridge adjacency in conservative groups
   std::string arm_id;
   std::string protocol_sha256 = "beaacde2de9bac7783e13c76e5f11ff30276c590a79d4abdce75a06aba59774b";
   int64_t block_id = 0;
@@ -1911,8 +1967,28 @@ inline SearchOptions parse_search_options(int argc, char** argv, const ArmCompil
     else if (arg == "--base-num-attrs") { o.base_num_attrs = take_val(i, arg); assert_no_journal_path(o.base_num_attrs, "--base-num-attrs"); }
     else if (arg == "--query-ranges") { o.query_ranges = take_val(i, arg); assert_no_journal_path(o.query_ranges, "--query-ranges"); }
     else if (arg == "--query-dnf") { o.query_dnf = take_val(i, arg); assert_no_journal_path(o.query_dnf, "--query-dnf"); }
+    else if (arg == "--region-offsets") { o.region_offsets = take_val(i, arg); assert_no_journal_path(o.region_offsets, "--region-offsets"); }
+    else if (arg == "--region-members") { o.region_members = take_val(i, arg); assert_no_journal_path(o.region_members, "--region-members"); }
+    else if (arg == "--region-tile-row-offsets") { o.region_tile_row_offsets = take_val(i, arg); assert_no_journal_path(o.region_tile_row_offsets, "--region-tile-row-offsets"); }
+    else if (arg == "--seed-view-map") { o.seed_view_map = take_val(i, arg); assert_no_journal_path(o.seed_view_map, "--seed-view-map"); }
+    else if (arg == "--dump-routed-seeds") o.dump_routed_seeds = parse_strict_u32(take_val(i, arg), arg);
+    else if (arg == "--local-exact-masks") o.local_exact_masks = parse_strict_u32(take_val(i, arg), arg);
+    else if (arg == "--twohop-feature-cache") { o.twohop_feature_cache = take_val(i, arg); assert_no_journal_path(o.twohop_feature_cache, "--twohop-feature-cache"); }
+    else if (arg == "--twohop-feature-order") o.twohop_feature_order = take_val(i, arg);
+    else if (arg == "--region-layout") o.region_layout = take_val(i, arg);
+    else if (arg == "--local-lookup") o.local_lookup = parse_strict_u32(take_val(i, arg), arg);
+    else if (arg == "--local-tile-budget") o.local_tile_budget = parse_strict_u32(take_val(i, arg), arg);
+    else if (arg == "--local-bridge-threshold") o.local_bridge_threshold = parse_strict_u32(take_val(i, arg), arg);
     else if (arg == "--edge-bits") o.edge_bits = parse_strict_u32(take_val(i, arg), arg);
     else if (arg == "--hop2-bloom") o.hop2_bloom = parse_strict_u32(take_val(i, arg), arg);
+    else if (arg == "--bridge-return-pruning") o.bridge_return_pruning = parse_strict_u32(take_val(i, arg), arg);
+    else if (arg == "--bridge-queue-compaction") o.bridge_queue_compaction = parse_strict_u32(take_val(i, arg), arg);
+    else if (arg == "--bridge-empty-pruning") o.bridge_empty_pruning = parse_strict_u32(take_val(i, arg), arg);
+    else if (arg == "--bridge-visit-trace") o.bridge_visit_trace = parse_strict_u32(take_val(i, arg), arg);
+    else if (arg == "--bridge-position-masks") o.bridge_position_masks = parse_strict_u32(take_val(i, arg), arg);
+    else if (arg == "--bridge-mask-attribute-major") o.bridge_mask_attribute_major = parse_strict_u32(take_val(i, arg), arg);
+    else if (arg == "--bridge-mask-budget-mib") o.bridge_mask_budget_mib = parse_strict_u32(take_val(i, arg), arg);
+    else if (arg == "--hop2-group-size") o.hop2_group_size = parse_strict_u32(take_val(i, arg), arg);
     else if (arg == "--filter-mode") o.filter_mode = take_val(i, arg);
     else if (arg == "--cat-mode") o.cat_mode = take_val(i, arg);
     else if (arg == "--run-name") o.run_name = take_val(i, arg);
@@ -2001,6 +2077,30 @@ inline SearchOptions parse_search_options(int argc, char** argv, const ArmCompil
   if (o.cat_mode != "and" && o.cat_mode != "or") {
     throw std::runtime_error("Invalid --cat-mode (must be 'and' or 'or'): " + o.cat_mode);
   }
+  if (o.region_layout != "none" && o.region_layout != "geometry" && o.region_layout != "feature") {
+    throw std::runtime_error("--region-layout must be none, geometry, or feature");
+  }
+  if (o.local_lookup > 1u) throw std::runtime_error("--local-lookup must be 0 or 1");
+  if (o.local_bridge_threshold > 32u) throw std::runtime_error("--local-bridge-threshold must be in [0, 32]");
+  if (o.dump_routed_seeds > 1u) throw std::runtime_error("--dump-routed-seeds must be 0 or 1");
+  if (o.local_exact_masks > 1u || (o.local_exact_masks != 0u &&
+      (o.local_lookup == 0u || o.filter_mode != "generic"))) {
+    throw std::runtime_error("--local-exact-masks requires generic filtering and --local-lookup 1");
+  }
+  if (!o.seed_view_map.empty() && (o.filter_mode != "generic" ||
+      o.cluster_offsets.empty() || o.seed_mode != "guided" || !o.seeds_file.empty())) {
+    throw std::runtime_error("--seed-view-map requires online generic guidance with --cluster-offsets");
+  }
+  if (o.local_tile_budget == 0u || o.local_tile_budget > 64u) {
+    throw std::runtime_error("--local-tile-budget must be in [1, 64]");
+  }
+  if (o.region_layout == "none" && (!o.region_offsets.empty() || !o.region_members.empty() ||
+                                     !o.region_tile_row_offsets.empty() || o.local_lookup != 0u)) {
+    throw std::runtime_error("Region files and local lookup require --region-layout geometry or feature");
+  }
+  if (o.region_layout != "none" && (o.region_offsets.empty() || o.region_members.empty())) {
+    throw std::runtime_error("A region layout requires --region-offsets and --region-members");
+  }
   if (o.query_dnf.empty() && (o.base_num_attrs.empty() != o.query_ranges.empty())) {
     throw std::runtime_error("--base-num-attrs and --query-ranges must be supplied together (unless --query-dnf is used)");
   }
@@ -2010,8 +2110,55 @@ inline SearchOptions parse_search_options(int argc, char** argv, const ArmCompil
   if (o.hop2_bloom > 1u) {
     throw std::runtime_error("--hop2-bloom must be 0 or 1");
   }
-  if (o.filter_mode == "legacy" && (!o.base_num_attrs.empty() || !o.cluster_offsets.empty() || !o.query_dnf.empty() || o.edge_bits == 64u || o.hop2_bloom != 0u)) {
-    throw std::runtime_error("--base-num-attrs, --cluster-offsets, --query-dnf, --edge-bits 64, and --hop2-bloom 1 require --filter-mode generic");
+  if (o.bridge_queue_compaction > 2u || (o.bridge_queue_compaction != 0u &&
+      (!NAVIX_BRIDGE_QUEUE_COMPACTION || o.bridge_return_pruning == 0u))) {
+    throw std::runtime_error("Bridge queue compaction requires search_b_compact and --bridge-return-pruning 1");
+  }
+  if (o.bridge_return_pruning > 1u || (o.bridge_return_pruning != 0u &&
+      (!NAVIX_BRIDGE_RETURN_PRUNING || o.filter_mode != "generic" ||
+       o.region_layout != "none" || !o.twohop_feature_cache.empty()))) {
+    throw std::runtime_error("Return pruning requires search_b_return, generic predicates and the unrestricted graph");
+  }
+  if (o.bridge_empty_pruning > 1u || o.bridge_visit_trace > 1u) {
+    throw std::runtime_error("Bridge empty pruning and visit tracing accept 0 or 1");
+  }
+  if (o.bridge_empty_pruning != 0u &&
+      (!NAVIX_BRIDGE_EMPTY_ONLY || o.filter_mode != "generic")) {
+    throw std::runtime_error("Empty-row pruning requires search_b_empty and generic predicates");
+  }
+  if (o.bridge_visit_trace != 0u &&
+      (!NAVIX_BRIDGE_VISIT_TRACE || o.filter_mode != "generic" || o.search_width != 4u ||
+       o.edge_bits != 32u || o.cap == 0u || o.cap > 256u)) {
+    throw std::runtime_error("Bridge tracing requires search_b_bridge_trace, generic predicates, width 4, 32-bit edges, and cap 1..256");
+  }
+  if (o.bridge_mask_attribute_major > 1u) {
+    throw std::runtime_error("--bridge-mask-attribute-major must be 0 or 1");
+  }
+  if (o.bridge_position_masks > 2u) {
+    throw std::runtime_error("--bridge-position-masks must be 0, 1, or 2");
+  }
+  if (o.bridge_position_masks != 0u &&
+      (!NAVIX_BRIDGE_POSITION_MASKS || o.filter_mode != "generic")) {
+    throw std::runtime_error("Bridge position masks require search_b_masks and generic predicates");
+  }
+  if (o.hop2_group_size != 0u && o.hop2_group_size != 4u &&
+      o.hop2_group_size != 8u && o.hop2_group_size != 16u) {
+    throw std::runtime_error("--hop2-group-size must be 0, 4, 8, or 16");
+  }
+  if (!o.twohop_feature_cache.empty() && o.filter_mode != "generic") {
+    throw std::runtime_error("--twohop-feature-cache requires --filter-mode generic");
+  }
+  if (o.twohop_feature_order != "feature" && o.twohop_feature_order != "path") {
+    throw std::runtime_error("--twohop-feature-order must be 'feature' or 'path'");
+  }
+  if (!o.twohop_feature_cache.empty() &&
+      (o.region_layout != "none" || o.local_lookup != 0u || o.hop2_bloom != 0u ||
+       o.hop2_group_size != 0u || o.bridge_position_masks != 0u)) {
+    throw std::runtime_error(
+        "--twohop-feature-cache cannot be combined with region lookup or bridge summaries");
+  }
+  if (o.filter_mode == "legacy" && (!o.base_num_attrs.empty() || !o.cluster_offsets.empty() || !o.query_dnf.empty() || o.edge_bits == 64u || o.hop2_bloom != 0u || o.hop2_group_size != 0u)) {
+    throw std::runtime_error("--base-num-attrs, --cluster-offsets, --query-dnf, --edge-bits 64, --hop2-bloom 1, and --hop2-group-size require --filter-mode generic");
   }
   if (!o.entry_ids.empty() && !o.cluster_offsets.empty()) {
     throw std::runtime_error("--entry-ids and --cluster-offsets are mutually exclusive");
@@ -2296,6 +2443,16 @@ inline std::string build_effective_config_json(
      << "    \"query_dnf\": " << (o.query_dnf.empty() ? "null" : ("\"" + json_escape(o.query_dnf.string()) + "\"")) << ",\n"
      << "    \"edge_bits\": " << o.edge_bits << ",\n"
      << "    \"hop2_bloom\": " << o.hop2_bloom << ",\n"
+     << "    \"hop2_group_size\": " << o.hop2_group_size << ",\n"
+     << "    \"bridge_empty_pruning\": " << o.bridge_empty_pruning << ",\n"
+     << "    \"bridge_return_pruning\": " << o.bridge_return_pruning << ",\n"
+     << "    \"bridge_queue_compaction\": " << o.bridge_queue_compaction << ",\n"
+     << "    \"bridge_visit_trace\": " << o.bridge_visit_trace << ",\n"
+     << "    \"bridge_position_masks\": " << o.bridge_position_masks << ",\n"
+     << "    \"bridge_mask_budget_mib\": " << o.bridge_mask_budget_mib << ",\n"
+     << "    \"bridge_mask_attribute_major\": " << o.bridge_mask_attribute_major << ",\n"
+     << "    \"twohop_feature_cache\": " << (o.twohop_feature_cache.empty() ? "null" : ("\"" + json_escape(o.twohop_feature_cache.string()) + "\"")) << ",\n"
+     << "    \"twohop_feature_order\": \"" << json_escape(o.twohop_feature_order) << "\",\n"
      << "    \"filter_mode\": \"" << json_escape(o.filter_mode) << "\",\n"
      << "    \"cat_mode\": \"" << json_escape(o.cat_mode) << "\",\n"
      << "    \"generic_seed_gather\": " << (!o.cluster_offsets.empty() ? "true" : "false") << ",\n"
@@ -3206,6 +3363,174 @@ inline int run_search_driver_impl(int argc, char** argv) {
     uint32_t graph_rows = 0, graph_deg = 0;
     load_cagra_index_v6_strict(o.index, h_graph, graph_rows, graph_deg, n_base, o.allow_noncanonical_shapes);
 
+    std::vector<uint64_t> h_twohop_offsets;
+    std::vector<uint32_t> h_twohop_candidate_ids;
+    std::vector<uint64_t> h_twohop_group_offsets;
+    std::vector<uint64_t> h_twohop_group_tag_summaries;
+    uint64_t twohop_cache_bytes = 0ULL;
+    if (!o.twohop_feature_cache.empty()) {
+#if !NAVIX_TWOHOP_FEATURE_CACHE
+      throw std::runtime_error("Two-hop feature cache requires the search_b_twohop target");
+#endif
+      const auto cache_dir = o.twohop_feature_cache;
+      if (!fs::is_directory(cache_dir)) {
+        throw std::runtime_error("--twohop-feature-cache must name a directory");
+      }
+      const auto offsets_path = cache_dir / "twohop_offsets.u64";
+      const auto ids_path = cache_dir /
+          (o.twohop_feature_order == "path" ? "twohop_path_ids.u32" : "twohop_feature_ids.u32");
+      const auto group_offsets_path = cache_dir / "group_offsets_16.u64";
+      const auto summaries_path = cache_dir /
+          (o.twohop_feature_order == "path" ? "path_group_summaries_16.u64"
+                                              : "feature_group_summaries_16.u64");
+      const auto cache_manifest = parse_json_file_strict(cache_dir / "cache_manifest.json");
+      for (const auto& input : std::array<std::pair<fs::path, const char*>, 2>{
+               std::make_pair(o.index, "graph_index_sha256"),
+               std::make_pair(o.dataset / "base.spmat", "base_spmat_sha256")}) {
+        if (hash_file(input.first).sha256 !=
+            cache_manifest.req(input.second, "two-hop cache").as_str(input.second)) {
+          throw std::runtime_error("Two-hop cache was built for different graph IDs or attributes");
+        }
+      }
+      for (const auto& path : {offsets_path, ids_path, group_offsets_path, summaries_path}) {
+        const std::string name = path.filename().string();
+        const auto& expected = cache_manifest.req("files", "two-hop cache").req(name, name.c_str());
+        const auto actual = hash_file(path);
+        if (actual.size_bytes != expected.req("size_bytes", name.c_str()).as_u64(name.c_str()) ||
+            actual.sha256 != expected.req("sha256", name.c_str()).as_str(name.c_str())) {
+          throw std::runtime_error("Two-hop cache checksum mismatch: " + name);
+        }
+      }
+      load_exact_raw_file(offsets_path, static_cast<size_t>(n_base) + 1u,
+                          h_twohop_offsets, "two-hop candidate offsets");
+      if (h_twohop_offsets.front() != 0u ||
+          !std::is_sorted(h_twohop_offsets.begin(), h_twohop_offsets.end())) {
+        throw std::runtime_error("Two-hop candidate offsets must be monotonic and start at zero");
+      }
+      const uint64_t id_bytes = fs::file_size(ids_path);
+      if ((id_bytes % sizeof(uint32_t)) != 0u ||
+          id_bytes / sizeof(uint32_t) != h_twohop_offsets.back()) {
+        throw std::runtime_error("Two-hop candidate ID file size does not match its offsets");
+      }
+      load_exact_raw_file(ids_path, static_cast<size_t>(h_twohop_offsets.back()),
+                          h_twohop_candidate_ids, "two-hop candidate IDs");
+      load_exact_raw_file(group_offsets_path, static_cast<size_t>(n_base) + 1u,
+                          h_twohop_group_offsets, "two-hop group offsets");
+      if (h_twohop_group_offsets.front() != 0u ||
+          !std::is_sorted(h_twohop_group_offsets.begin(), h_twohop_group_offsets.end())) {
+        throw std::runtime_error("Two-hop group offsets must be monotonic and start at zero");
+      }
+      const uint64_t summary_bytes = fs::file_size(summaries_path);
+      if ((summary_bytes % sizeof(uint64_t)) != 0u ||
+          summary_bytes / sizeof(uint64_t) != h_twohop_group_offsets.back()) {
+        throw std::runtime_error("Two-hop tile summary file size does not match its offsets");
+      }
+      load_exact_raw_file(summaries_path, static_cast<size_t>(h_twohop_group_offsets.back()),
+                          h_twohop_group_tag_summaries, "two-hop group tag summaries");
+      for (uint32_t row = 0u; row < n_base; ++row) {
+        const uint64_t candidate_count = h_twohop_offsets[row + 1u] - h_twohop_offsets[row];
+        const uint64_t group_count = h_twohop_group_offsets[row + 1u] - h_twohop_group_offsets[row];
+        if (group_count != (candidate_count + 15u) / 16u) {
+          throw std::runtime_error("Two-hop group count must match 16-ID candidate tiles");
+        }
+      }
+      if (std::find_if(h_twohop_candidate_ids.begin(), h_twohop_candidate_ids.end(),
+                       [n_base](uint32_t id) { return id >= n_base; }) !=
+          h_twohop_candidate_ids.end()) {
+        throw std::runtime_error("Two-hop candidate ID is outside the graph index");
+      }
+      twohop_cache_bytes =
+          static_cast<uint64_t>(h_twohop_offsets.size() + h_twohop_group_offsets.size()) * sizeof(uint64_t) +
+          static_cast<uint64_t>(h_twohop_candidate_ids.size()) * sizeof(uint32_t) +
+          static_cast<uint64_t>(h_twohop_group_tag_summaries.size()) * sizeof(uint64_t);
+    }
+
+    std::vector<uint32_t> h_region_offsets;
+    std::vector<uint32_t> h_region_members;
+    std::vector<uint32_t> h_node_regions;
+    std::vector<uint32_t> h_region_tile_offsets;
+    std::vector<uint32_t> h_region_tile_row_offsets;
+    std::vector<uint64_t> h_region_tile_tag_summaries;
+    uint32_t region_count = 0u;
+    if (o.region_layout != "none") {
+      const uint64_t offsets_bytes = fs::file_size(o.region_offsets);
+      const uint64_t members_bytes = fs::file_size(o.region_members);
+      if ((offsets_bytes % sizeof(uint32_t)) != 0u || members_bytes != static_cast<uint64_t>(n_base) * sizeof(uint32_t)) {
+        throw std::runtime_error("Region files have invalid raw uint32 sizes");
+      }
+      load_exact_raw_file(o.region_offsets, offsets_bytes / sizeof(uint32_t), h_region_offsets, "--region-offsets");
+      load_exact_raw_file(o.region_members, n_base, h_region_members, "--region-members");
+      if (!o.region_tile_row_offsets.empty()) {
+        const uint64_t tile_row_bytes = fs::file_size(o.region_tile_row_offsets);
+        if (tile_row_bytes % sizeof(uint32_t) != 0u) {
+          throw std::runtime_error("--region-tile-row-offsets must contain raw uint32 values");
+        }
+        load_exact_raw_file(o.region_tile_row_offsets, tile_row_bytes / sizeof(uint32_t),
+                            h_region_tile_row_offsets, "--region-tile-row-offsets");
+      }
+      if (h_region_offsets.size() < 2u || h_region_offsets.front() != 0u || h_region_offsets.back() != n_base) {
+        throw std::runtime_error("Region offsets must begin at zero and cover every base vector");
+      }
+      region_count = static_cast<uint32_t>(h_region_offsets.size() - 1u);
+      if (region_count > 8192u) {
+        throw std::runtime_error("Region count exceeds the GPU local-lookup limit of 8192");
+      }
+      h_node_regions.assign(n_base, std::numeric_limits<uint32_t>::max());
+      for (uint32_t r = 0u; r < region_count; ++r) {
+        const uint32_t begin = h_region_offsets[r];
+        const uint32_t end = h_region_offsets[r + 1u];
+        if (begin >= end || end > n_base) {
+          throw std::runtime_error("Every region must be nonempty and have valid offsets");
+        }
+        for (uint32_t pos = begin; pos < end; ++pos) {
+          const uint32_t id = h_region_members[pos];
+          if (id >= n_base || h_node_regions[id] != std::numeric_limits<uint32_t>::max()) {
+            throw std::runtime_error("Region membership must be a disjoint partition of vector IDs");
+          }
+          h_node_regions[id] = r;
+        }
+      }
+      if (std::find(h_node_regions.begin(), h_node_regions.end(), std::numeric_limits<uint32_t>::max()) != h_node_regions.end()) {
+        throw std::runtime_error("Region membership omitted one or more base vectors");
+      }
+      if (h_region_tile_row_offsets.empty()) {
+        h_region_tile_row_offsets.push_back(0u);
+        for (uint32_t r = 0u; r < region_count; ++r) {
+          const uint32_t begin = h_region_offsets[r];
+          const uint32_t end = h_region_offsets[r + 1u];
+          for (uint32_t row = begin; row < end; row += 32u) {
+            h_region_tile_row_offsets.push_back(std::min(row + 32u, end));
+          }
+        }
+      }
+      if (h_region_tile_row_offsets.size() < 2u || h_region_tile_row_offsets.front() != 0u ||
+          h_region_tile_row_offsets.back() != n_base) {
+        throw std::runtime_error("Region tile-row offsets must begin at zero and cover every member row");
+      }
+      for (size_t tile = 0u; tile + 1u < h_region_tile_row_offsets.size(); ++tile) {
+        const uint32_t begin = h_region_tile_row_offsets[tile];
+        const uint32_t end = h_region_tile_row_offsets[tile + 1u];
+        if (begin >= end || end - begin > 32u) {
+          throw std::runtime_error("Every local-search tile must contain between 1 and 32 rows");
+        }
+      }
+      h_region_tile_offsets.assign(static_cast<size_t>(region_count) + 1u, 0u);
+      for (uint32_t r = 0u; r < region_count; ++r) {
+        const uint32_t row_begin = h_region_offsets[r];
+        const uint32_t row_end = h_region_offsets[r + 1u];
+        const auto tile_begin = std::lower_bound(h_region_tile_row_offsets.begin(),
+                                                 h_region_tile_row_offsets.end(), row_begin);
+        const auto tile_end = std::lower_bound(h_region_tile_row_offsets.begin(),
+                                               h_region_tile_row_offsets.end(), row_end);
+        if (tile_begin == h_region_tile_row_offsets.end() || *tile_begin != row_begin ||
+            tile_end == h_region_tile_row_offsets.end() || *tile_end != row_end) {
+          throw std::runtime_error("A tile boundary must exist at every region boundary");
+        }
+        h_region_tile_offsets[r] = static_cast<uint32_t>(tile_begin - h_region_tile_row_offsets.begin());
+        h_region_tile_offsets[r + 1u] = static_cast<uint32_t>(tile_end - h_region_tile_row_offsets.begin());
+      }
+    }
+
     std::vector<float> h_centroids;
     std::vector<uint32_t> h_entry_ids;
     std::vector<uint32_t> h_cluster_offsets;
@@ -3273,6 +3598,7 @@ inline int run_search_driver_impl(int argc, char** argv) {
                                      static_cast<uint64_t>(h_entry_ids.size()) * sizeof(uint32_t);
       }
     }
+    extra_guidance_index_bytes += twohop_cache_bytes;
     progress.actual_num_seeds = actual_num_seeds;
     progress.extra_guidance_index_bytes = extra_guidance_index_bytes;
     progress.has_extra_guidance_index_bytes = true;
@@ -3290,15 +3616,50 @@ inline int run_search_driver_impl(int argc, char** argv) {
     std::vector<uint32_t> h_attr_freq;
     std::vector<uint64_t> h_graph64;
     std::vector<uint64_t> h_hop2_bloom64;
+    std::vector<uint64_t> h_hop2_group_bloom64;
+    navix_generic::HostBridgePositionMasks h_bridge_masks;
+    navix_generic::HostBridgeEmptyRows h_bridge_empty;
+    std::vector<uint8_t> h_bridge_return_slots;
     std::vector<navix_generic::QueryPredicateDesc> h_query_preds;
     uint32_t num_attrs = 0u;
     uint32_t words_per_attr = 0u;
 
     if (use_generic_filter) {
+      if (o.bridge_position_masks != 0u || o.bridge_empty_pruning != 0u || o.bridge_return_pruning != 0u) {
+        const auto mask_start = std::chrono::steady_clock::now();
+        h_bridge_masks = navix_generic::build_bridge_position_masks(
+            base_csr.indptr, base_csr.indices, base_csr.ncol, n_base, h_graph,
+            static_cast<uint64_t>(o.bridge_mask_budget_mib) * 1024u * 1024u,
+            o.bridge_mask_attribute_major != 0u);
+        const uint64_t mask_bytes = static_cast<uint64_t>(h_bridge_masks.words.size() +
+            h_bridge_masks.attribute_slots.size()) * sizeof(uint32_t);
+        extra_guidance_index_bytes += mask_bytes;
+        if (o.bridge_return_pruning != 0u) {
+          h_bridge_return_slots = navix_generic::build_bridge_return_slots(h_graph, n_base);
+          extra_guidance_index_bytes += h_bridge_return_slots.size();
+          std::cout << "[BRIDGE_RETURN_BUILD] " << h_bridge_return_slots.size() << " bytes" << std::endl;
+        }
+        if (o.bridge_empty_pruning != 0u || o.bridge_return_pruning != 0u) {
+          const uint64_t total_budget = static_cast<uint64_t>(o.bridge_mask_budget_mib) * 1024u * 1024u;
+          h_bridge_empty = navix_generic::build_bridge_empty_rows(
+              h_graph, n_base, h_base_num_attrs, num_num_cols, total_budget - mask_bytes);
+          const uint64_t summary_bytes = h_bridge_empty.valid_slots.size() * sizeof(uint32_t) +
+              h_bridge_empty.numeric_bounds.size() * sizeof(navix_generic::NumericBounds<float>);
+          extra_guidance_index_bytes += summary_bytes;
+          std::cout << "[BRIDGE_EMPTY_BUILD] " << summary_bytes << " bytes, "
+                    << h_bridge_empty.numeric_columns << " numeric columns" << std::endl;
+        }
+        std::cout << "[BRIDGE_MASK_BUILD] {\"slots\":" << h_bridge_masks.num_slots
+                  << ",\"bytes\":" << mask_bytes << ",\"build_ms\":"
+                  << std::chrono::duration<double, std::milli>(
+                      std::chrono::steady_clock::now() - mask_start).count() << "}\n";
+      }
       uint32_t bloom_k12 = 2u, bloom_k32 = 3u;
       build_generic_base_attrs_and_annotate_graph(
-          base_csr, n_base, o.edge_bits, o.hop2_bloom != 0u, num_attrs, words_per_attr, bloom_k12, bloom_k32,
-          h_attr_bitplanes, h_attr_freq, h_graph, h_graph64, h_hop2_bloom64);
+          base_csr, n_base, o.edge_bits, o.hop2_bloom != 0u, o.hop2_group_size,
+          num_attrs, words_per_attr, bloom_k12, bloom_k32,
+          h_attr_bitplanes, h_attr_freq, h_graph, h_graph64, h_hop2_bloom64,
+          h_hop2_group_bloom64);
       if (!o.query_dnf.empty()) {
         read_query_dnf_strict(
             o.query_dnf, global_tag_rows, n_base, num_attrs, num_num_cols,
@@ -3320,6 +3681,9 @@ inline int run_search_driver_impl(int argc, char** argv) {
           }
         }
       }
+      extra_guidance_index_bytes +=
+          static_cast<uint64_t>(h_hop2_bloom64.size() + h_hop2_group_bloom64.size()) * sizeof(uint64_t);
+      progress.extra_guidance_index_bytes = extra_guidance_index_bytes;
     } else {
       const bool all_single_tag = build_tag_to_sig_table_and_annotate_graph(
           h_base_masks, n_base, tag_to_sig_mask, h_graph, o.sig_mode);
@@ -3334,18 +3698,150 @@ inline int run_search_driver_impl(int argc, char** argv) {
           h_base_masks, h_query_masks, n_base, global_tag_rows, h_tag_bitsets, h_global_tags_u32);
     }
 
+    if (o.local_lookup != 0u) {
+      if (use_generic_filter) {
+        h_region_tile_tag_summaries.assign(h_region_tile_offsets.back(), 0ULL);
+        for (uint32_t r = 0u; r < region_count; ++r) {
+          for (uint32_t tile_id = h_region_tile_offsets[r];
+               tile_id < h_region_tile_offsets[r + 1u]; ++tile_id) {
+            const uint32_t tile_begin = h_region_tile_row_offsets[tile_id];
+            const uint32_t tile_end = h_region_tile_row_offsets[tile_id + 1u];
+            uint64_t summary = 0ULL;
+            for (uint32_t pos = tile_begin; pos < tile_end; ++pos) {
+              const uint32_t id = h_region_members[pos];
+              const int64_t attr_begin = base_csr.indptr[id];
+              const int64_t attr_end = base_csr.indptr[id + 1u];
+              for (int64_t ai = attr_begin; ai < attr_end; ++ai) {
+                summary |= navix_generic::generic_attr_hop2_bit64(
+                    static_cast<uint32_t>(base_csr.indices[static_cast<size_t>(ai)]), num_attrs);
+              }
+            }
+            h_region_tile_tag_summaries[tile_id] = summary;
+          }
+        }
+      } else {
+        h_region_tile_tag_summaries.assign(h_region_tile_offsets.back(), 0ULL);
+        for (uint32_t r = 0u; r < region_count; ++r) {
+          for (uint32_t tile_id = h_region_tile_offsets[r];
+               tile_id < h_region_tile_offsets[r + 1u]; ++tile_id) {
+            const uint32_t tile_begin = h_region_tile_row_offsets[tile_id];
+            const uint32_t tile_end = h_region_tile_row_offsets[tile_id + 1u];
+            uint64_t summary = 0ULL;
+            for (uint32_t pos = tile_begin; pos < tile_end; ++pos) {
+              summary |= h_base_masks[h_region_members[pos]];
+            }
+            h_region_tile_tag_summaries[tile_id] = summary;
+          }
+        }
+      }
+      extra_guidance_index_bytes +=
+          static_cast<uint64_t>(h_region_offsets.size() + h_region_members.size() +
+                                h_node_regions.size() + h_region_tile_offsets.size() +
+                                h_region_tile_row_offsets.size()) * sizeof(uint32_t) +
+          static_cast<uint64_t>(h_region_tile_tag_summaries.size()) * sizeof(uint64_t);
+      progress.extra_guidance_index_bytes = extra_guidance_index_bytes;
+    }
+
+    // Retain the centroid-ordered routing view across a physical permutation.
+    // Only attributes and IDs are duplicated. Vector storage has one copy.
+    std::vector<uint32_t> h_seed_view_map;
+    std::vector<uint32_t> h_result_id_map;
+    std::vector<uint32_t> h_seed_view_planes;
+    std::vector<float> h_seed_view_numeric;
+    if (!o.seed_view_map.empty()) {
+      load_exact_raw_file(o.seed_view_map, n_base, h_seed_view_map, "--seed-view-map");
+      std::vector<uint8_t> seen(n_base, 0u);
+      h_result_id_map.resize(n_base);
+      h_seed_view_planes.assign(h_attr_bitplanes.size(), 0u);
+      h_seed_view_numeric.resize(h_base_num_attrs.size());
+      for (uint32_t row = 0u; row < n_base; ++row) {
+        const uint32_t physical = h_seed_view_map[row];
+        if (physical >= n_base || seen[physical] != 0u) {
+          throw std::runtime_error("--seed-view-map must be a permutation of base IDs");
+        }
+        seen[physical] = 1u;
+        h_result_id_map[physical] = row;
+        for (int64_t ai = base_csr.indptr[physical]; ai < base_csr.indptr[physical + 1u]; ++ai) {
+          const uint32_t attr = static_cast<uint32_t>(base_csr.indices[ai]);
+          h_seed_view_planes[static_cast<size_t>(attr) * words_per_attr + (row >> 5u)] |= 1u << (row & 31u);
+        }
+        for (uint32_t col = 0u; col < num_num_cols; ++col) {
+          h_seed_view_numeric[static_cast<size_t>(col) * n_base + row] =
+              h_base_num_attrs[static_cast<size_t>(col) * n_base + physical];
+        }
+      }
+    }
+    const bool region_members_contiguous = !h_region_members.empty() &&
+        std::is_sorted(h_region_members.begin(), h_region_members.end());
+    std::vector<uint32_t> h_region_tile_bitplanes;
+    if (o.local_exact_masks != 0u && !region_members_contiguous) {
+      const uint32_t tiles = h_region_tile_offsets.back();
+      h_region_tile_bitplanes.assign(static_cast<size_t>(num_attrs) * tiles, 0u);
+      for (uint32_t tile = 0u; tile < tiles; ++tile) {
+        const uint32_t begin = h_region_tile_row_offsets[tile];
+        const uint32_t end = h_region_tile_row_offsets[tile + 1u];
+        for (uint32_t pos = begin; pos < end; ++pos) {
+          const uint32_t row = h_region_members[pos];
+          for (int64_t ai = base_csr.indptr[row]; ai < base_csr.indptr[row + 1u]; ++ai) {
+            const uint32_t attr = static_cast<uint32_t>(base_csr.indices[ai]);
+            h_region_tile_bitplanes[static_cast<size_t>(attr) * tiles + tile] |= 1u << (pos - begin);
+          }
+        }
+      }
+    }
+    extra_guidance_index_bytes += static_cast<uint64_t>(h_seed_view_map.size() + h_result_id_map.size() +
+        h_seed_view_planes.size() + h_region_tile_bitplanes.size()) * sizeof(uint32_t) +
+        static_cast<uint64_t>(h_seed_view_numeric.size()) * sizeof(float);
+    progress.extra_guidance_index_bytes = extra_guidance_index_bytes;
+
     StreamT stream;
     DeviceT<float> d_base(h_base_vecs.size());
     DeviceT<uint64_t> d_base_masks(h_base_masks.size());
     DeviceT<uint32_t> d_graph(h_graph.size());
     DeviceT<uint64_t> d_graph64(!h_graph64.empty() ? h_graph64.size() : 1u);
     DeviceT<uint64_t> d_hop2_bloom64(!h_hop2_bloom64.empty() ? h_hop2_bloom64.size() : 1u);
+    DeviceT<uint64_t> d_hop2_group_bloom64(
+        !h_hop2_group_bloom64.empty() ? h_hop2_group_bloom64.size() : 1u);
+    const size_t bridge_trace_slots = o.bridge_visit_trace != 0u ?
+        static_cast<size_t>(o.queries) * o.cap * 128u : 0u;
+    DeviceT<navix_generic::BridgeVisit> d_bridge_visits(std::max<size_t>(1u, bridge_trace_slots));
+#if NAVIX_BRIDGE_VISIT_TRACE
+    DeviceT<navix_generic::BridgeVisitOrigin> d_bridge_origins(std::max<size_t>(1u, bridge_trace_slots));
+#endif
+    DeviceT<uint32_t> d_bridge_candidates_before(std::max<size_t>(1u, bridge_trace_slots));
+    DeviceT<uint32_t> d_bridge_candidates_after(std::max<size_t>(1u, bridge_trace_slots));
+    DeviceT<uint8_t> d_bridge_return_slots(std::max<size_t>(1u, h_bridge_return_slots.size()));
+    DeviceT<uint32_t> d_bridge_valid_slots(std::max<size_t>(1u, h_bridge_empty.valid_slots.size()));
+    DeviceT<navix_generic::NumericBounds<float>> d_bridge_numeric_bounds(
+        std::max<size_t>(1u, h_bridge_empty.numeric_bounds.size()));
+    DeviceT<uint32_t> d_bridge_mask_words(std::max<size_t>(1u, h_bridge_masks.words.size()));
+    DeviceT<uint32_t> d_bridge_mask_slots(std::max<size_t>(1u, h_bridge_masks.attribute_slots.size()));
     DeviceT<uint32_t> d_tag_bitsets(h_tag_bitsets.size());
 
     DeviceT<uint32_t> d_attr_bitplanes(!h_attr_bitplanes.empty() ? h_attr_bitplanes.size() : 1u);
     DeviceT<float> d_base_num_attrs(!h_base_num_attrs.empty() ? h_base_num_attrs.size() : 1u);
     DeviceT<navix_generic::QueryPredicateDesc> d_query_preds(use_generic_filter ? global_tag_rows : 1u);
     DeviceT<uint32_t> d_cluster_offsets(!h_cluster_offsets.empty() ? h_cluster_offsets.size() : 1u);
+    DeviceT<uint32_t> d_region_offsets(!h_region_offsets.empty() ? h_region_offsets.size() : 1u);
+    DeviceT<uint32_t> d_region_members(!h_region_members.empty() ? h_region_members.size() : 1u);
+    DeviceT<uint32_t> d_node_regions(!h_node_regions.empty() ? h_node_regions.size() : 1u);
+    DeviceT<uint32_t> d_region_tile_offsets(!h_region_tile_offsets.empty() ? h_region_tile_offsets.size() : 1u);
+    DeviceT<uint32_t> d_region_tile_row_offsets(
+        !h_region_tile_row_offsets.empty() ? h_region_tile_row_offsets.size() : 1u);
+    DeviceT<uint64_t> d_region_tile_tag_summaries(
+        !h_region_tile_tag_summaries.empty() ? h_region_tile_tag_summaries.size() : 1u);
+    DeviceT<uint32_t> d_region_tile_bitplanes(std::max<size_t>(1u, h_region_tile_bitplanes.size()));
+    DeviceT<uint32_t> d_seed_view_map(std::max<size_t>(1u, h_seed_view_map.size()));
+    DeviceT<uint32_t> d_result_id_map(std::max<size_t>(1u, h_result_id_map.size()));
+    DeviceT<uint32_t> d_seed_view_planes(std::max<size_t>(1u, h_seed_view_planes.size()));
+    DeviceT<float> d_seed_view_numeric(std::max<size_t>(1u, h_seed_view_numeric.size()));
+    DeviceT<uint64_t> d_twohop_offsets(!h_twohop_offsets.empty() ? h_twohop_offsets.size() : 1u);
+    DeviceT<uint32_t> d_twohop_candidate_ids(
+        !h_twohop_candidate_ids.empty() ? h_twohop_candidate_ids.size() : 1u);
+    DeviceT<uint64_t> d_twohop_group_offsets(
+        !h_twohop_group_offsets.empty() ? h_twohop_group_offsets.size() : 1u);
+    DeviceT<uint64_t> d_twohop_group_tag_summaries(
+        !h_twohop_group_tag_summaries.empty() ? h_twohop_group_tag_summaries.size() : 1u);
 
     DeviceT<float> d_queries(static_cast<size_t>(o.queries) * kDim);
     DeviceT<uint32_t> d_query_tags(global_tag_rows);
@@ -3359,13 +3855,53 @@ inline int run_search_driver_impl(int argc, char** argv) {
     DeviceT<uint32_t> d_seeds(actual_num_seeds > 0u ? static_cast<size_t>(o.queries) * actual_num_seeds : 1u);
 
     CUDA(cudaMemcpyAsync(d_base.ptr, h_base_vecs.data(), d_base.count * sizeof(float), cudaMemcpyHostToDevice, stream.value));
+    if (!h_region_tile_bitplanes.empty()) {
+      CUDA(cudaMemcpyAsync(d_region_tile_bitplanes.ptr, h_region_tile_bitplanes.data(),
+          h_region_tile_bitplanes.size() * sizeof(uint32_t), cudaMemcpyHostToDevice, stream.value));
+    }
+    if (!h_seed_view_map.empty()) {
+      CUDA(cudaMemcpyAsync(d_seed_view_map.ptr, h_seed_view_map.data(),
+          h_seed_view_map.size() * sizeof(uint32_t), cudaMemcpyHostToDevice, stream.value));
+      CUDA(cudaMemcpyAsync(d_result_id_map.ptr, h_result_id_map.data(),
+          h_result_id_map.size() * sizeof(uint32_t), cudaMemcpyHostToDevice, stream.value));
+      CUDA(cudaMemcpyAsync(d_seed_view_planes.ptr, h_seed_view_planes.data(),
+          h_seed_view_planes.size() * sizeof(uint32_t), cudaMemcpyHostToDevice, stream.value));
+    }
+    if (!h_seed_view_numeric.empty()) {
+      CUDA(cudaMemcpyAsync(d_seed_view_numeric.ptr, h_seed_view_numeric.data(),
+          h_seed_view_numeric.size() * sizeof(float), cudaMemcpyHostToDevice, stream.value));
+    }
     CUDA(cudaMemcpyAsync(d_base_masks.ptr, h_base_masks.data(), d_base_masks.count * sizeof(uint64_t), cudaMemcpyHostToDevice, stream.value));
     CUDA(cudaMemcpyAsync(d_graph.ptr, h_graph.data(), d_graph.count * sizeof(uint32_t), cudaMemcpyHostToDevice, stream.value));
     if (!h_graph64.empty()) {
       CUDA(cudaMemcpyAsync(d_graph64.ptr, h_graph64.data(), h_graph64.size() * sizeof(uint64_t), cudaMemcpyHostToDevice, stream.value));
     }
+    if (!h_bridge_return_slots.empty()) {
+      CUDA(cudaMemcpyAsync(d_bridge_return_slots.ptr, h_bridge_return_slots.data(),
+          h_bridge_return_slots.size(), cudaMemcpyHostToDevice, stream.value));
+    }
+    if (!h_bridge_empty.valid_slots.empty()) {
+      CUDA(cudaMemcpyAsync(d_bridge_valid_slots.ptr, h_bridge_empty.valid_slots.data(),
+          h_bridge_empty.valid_slots.size() * sizeof(uint32_t), cudaMemcpyHostToDevice, stream.value));
+    }
+    if (!h_bridge_empty.numeric_bounds.empty()) {
+      CUDA(cudaMemcpyAsync(d_bridge_numeric_bounds.ptr, h_bridge_empty.numeric_bounds.data(),
+          h_bridge_empty.numeric_bounds.size() * sizeof(navix_generic::NumericBounds<float>),
+          cudaMemcpyHostToDevice, stream.value));
+    }
+    if (!h_bridge_masks.words.empty()) {
+      CUDA(cudaMemcpyAsync(d_bridge_mask_words.ptr, h_bridge_masks.words.data(),
+          h_bridge_masks.words.size() * sizeof(uint32_t), cudaMemcpyHostToDevice, stream.value));
+      CUDA(cudaMemcpyAsync(d_bridge_mask_slots.ptr, h_bridge_masks.attribute_slots.data(),
+          h_bridge_masks.attribute_slots.size() * sizeof(uint32_t), cudaMemcpyHostToDevice, stream.value));
+    }
     if (!h_hop2_bloom64.empty()) {
       CUDA(cudaMemcpyAsync(d_hop2_bloom64.ptr, h_hop2_bloom64.data(), h_hop2_bloom64.size() * sizeof(uint64_t), cudaMemcpyHostToDevice, stream.value));
+    }
+    if (!h_hop2_group_bloom64.empty()) {
+      CUDA(cudaMemcpyAsync(d_hop2_group_bloom64.ptr, h_hop2_group_bloom64.data(),
+                           h_hop2_group_bloom64.size() * sizeof(uint64_t),
+                           cudaMemcpyHostToDevice, stream.value));
     }
     CUDA(cudaMemcpyAsync(d_tag_bitsets.ptr, h_tag_bitsets.data(), d_tag_bitsets.count * sizeof(uint32_t), cudaMemcpyHostToDevice, stream.value));
 
@@ -3383,6 +3919,31 @@ inline int run_search_driver_impl(int argc, char** argv) {
     }
     if (!h_cluster_offsets.empty()) {
       CUDA(cudaMemcpyAsync(d_cluster_offsets.ptr, h_cluster_offsets.data(), h_cluster_offsets.size() * sizeof(uint32_t), cudaMemcpyHostToDevice, stream.value));
+    }
+    if (!h_region_offsets.empty()) {
+      CUDA(cudaMemcpyAsync(d_region_offsets.ptr, h_region_offsets.data(), h_region_offsets.size() * sizeof(uint32_t), cudaMemcpyHostToDevice, stream.value));
+      CUDA(cudaMemcpyAsync(d_region_members.ptr, h_region_members.data(), h_region_members.size() * sizeof(uint32_t), cudaMemcpyHostToDevice, stream.value));
+      CUDA(cudaMemcpyAsync(d_node_regions.ptr, h_node_regions.data(), h_node_regions.size() * sizeof(uint32_t), cudaMemcpyHostToDevice, stream.value));
+      CUDA(cudaMemcpyAsync(d_region_tile_offsets.ptr, h_region_tile_offsets.data(), h_region_tile_offsets.size() * sizeof(uint32_t), cudaMemcpyHostToDevice, stream.value));
+      CUDA(cudaMemcpyAsync(d_region_tile_row_offsets.ptr, h_region_tile_row_offsets.data(), h_region_tile_row_offsets.size() * sizeof(uint32_t), cudaMemcpyHostToDevice, stream.value));
+    }
+    if (!h_region_tile_tag_summaries.empty()) {
+      CUDA(cudaMemcpyAsync(d_region_tile_tag_summaries.ptr, h_region_tile_tag_summaries.data(), h_region_tile_tag_summaries.size() * sizeof(uint64_t), cudaMemcpyHostToDevice, stream.value));
+    }
+    if (!h_twohop_offsets.empty()) {
+      CUDA(cudaMemcpyAsync(d_twohop_offsets.ptr, h_twohop_offsets.data(),
+                           h_twohop_offsets.size() * sizeof(uint64_t),
+                           cudaMemcpyHostToDevice, stream.value));
+      CUDA(cudaMemcpyAsync(d_twohop_candidate_ids.ptr, h_twohop_candidate_ids.data(),
+                           h_twohop_candidate_ids.size() * sizeof(uint32_t),
+                           cudaMemcpyHostToDevice, stream.value));
+      CUDA(cudaMemcpyAsync(d_twohop_group_offsets.ptr, h_twohop_group_offsets.data(),
+                           h_twohop_group_offsets.size() * sizeof(uint64_t),
+                           cudaMemcpyHostToDevice, stream.value));
+      CUDA(cudaMemcpyAsync(d_twohop_group_tag_summaries.ptr,
+                           h_twohop_group_tag_summaries.data(),
+                           h_twohop_group_tag_summaries.size() * sizeof(uint64_t),
+                           cudaMemcpyHostToDevice, stream.value));
     }
     if (!h_manual_seeds.empty()) {
       CUDA(cudaMemcpyAsync(d_seeds.ptr, h_manual_seeds.data(), h_manual_seeds.size() * sizeof(uint32_t), cudaMemcpyHostToDevice, stream.value));
@@ -3449,12 +4010,34 @@ inline int run_search_driver_impl(int argc, char** argv) {
       generic_filter_data.base_num_attrs = !h_base_num_attrs.empty() ? d_base_num_attrs.ptr : nullptr;
       generic_filter_data.query_preds = d_query_preds.ptr;
       generic_filter_data.graph64 = !h_graph64.empty() ? d_graph64.ptr : nullptr;
-      generic_filter_data.hop2_bloom64 = !h_hop2_bloom64.empty() ? d_hop2_bloom64.ptr : nullptr;
+      generic_filter_data.hop2_bloom64 =
+          (o.hop2_bloom != 0u && !h_hop2_bloom64.empty()) ? d_hop2_bloom64.ptr : nullptr;
+      generic_filter_data.hop2_group_bloom64 =
+          !h_hop2_group_bloom64.empty() ? d_hop2_group_bloom64.ptr : nullptr;
+      generic_filter_data.hop2_group_row_bloom64 =
+          (o.hop2_group_size != 0u && !h_hop2_bloom64.empty())
+              ? d_hop2_bloom64.ptr
+              : nullptr;
+      generic_filter_data.hop2_group_size = o.hop2_group_size;
+      if (o.hop2_group_size == 4u) {
+        generic_filter_data.hop2_group_shift = 2u;
+      } else if (o.hop2_group_size == 8u) {
+        generic_filter_data.hop2_group_shift = 3u;
+      } else if (o.hop2_group_size == 16u) {
+        generic_filter_data.hop2_group_shift = 4u;
+      }
       generic_filter_data.n_base = n_base;
       generic_filter_data.num_attrs = num_attrs;
       generic_filter_data.words_per_attr = words_per_attr;
       generic_filter_data.num_num_cols = num_num_cols;
       generic_filter_data.use_edge64 = (!h_graph64.empty()) ? 1u : 0u;
+    }
+
+    auto seed_filter_data = generic_filter_data;
+    if (!h_seed_view_map.empty()) {
+      seed_filter_data.seed_view_ids = d_seed_view_map.ptr;
+      seed_filter_data.attr_bitplanes = d_seed_view_planes.ptr;
+      seed_filter_data.base_num_attrs = h_seed_view_numeric.empty() ? nullptr : d_seed_view_numeric.ptr;
     }
 
     // Optional Trace-only allocations
@@ -3471,6 +4054,51 @@ inline int run_search_driver_impl(int argc, char** argv) {
         use_online_schedule ? d_sorted_qids.ptr : nullptr,
         generic_filter_data,
         use_generic_filter ? 1u : 0u);
+    host_ctx.bridge_masks.words = h_bridge_masks.words.empty() ? nullptr : d_bridge_mask_words.ptr;
+    host_ctx.bridge_masks.attribute_slots = h_bridge_masks.attribute_slots.empty() ? nullptr : d_bridge_mask_slots.ptr;
+    host_ctx.bridge_masks.num_slots = h_bridge_masks.num_slots;
+    host_ctx.bridge_masks.mode = (o.bridge_empty_pruning != 0u || o.bridge_return_pruning != 0u) ? 1u : o.bridge_position_masks;
+    host_ctx.bridge_empty_rows.enabled = o.bridge_empty_pruning | o.bridge_return_pruning;
+    host_ctx.bridge_empty_rows.return_pruning = o.bridge_return_pruning;
+    host_ctx.bridge_empty_rows.queue_compaction = o.bridge_queue_compaction;
+    host_ctx.bridge_empty_rows.return_slots = h_bridge_return_slots.empty() ? nullptr : d_bridge_return_slots.ptr;
+    host_ctx.bridge_empty_rows.valid_slots = h_bridge_empty.valid_slots.empty() ? nullptr : d_bridge_valid_slots.ptr;
+    host_ctx.bridge_empty_rows.numeric_bounds = h_bridge_empty.numeric_bounds.empty() ? nullptr : d_bridge_numeric_bounds.ptr;
+    host_ctx.bridge_empty_rows.numeric_columns = h_bridge_empty.numeric_columns;
+    host_ctx.bridge_visit_trace.visits = bridge_trace_slots == 0u ? nullptr : d_bridge_visits.ptr;
+#if NAVIX_BRIDGE_VISIT_TRACE
+    host_ctx.bridge_visit_trace.origins = bridge_trace_slots == 0u ? nullptr : d_bridge_origins.ptr;
+#endif
+    host_ctx.bridge_visit_trace.candidates_before = d_bridge_candidates_before.ptr;
+    host_ctx.bridge_visit_trace.candidates_after = d_bridge_candidates_after.ptr;
+    host_ctx.bridge_visit_trace.iterations = o.cap;
+    host_ctx.bridge_masks.attribute_major = o.bridge_mask_attribute_major;
+    host_ctx.result_id_map = h_result_id_map.empty() ? nullptr : d_result_id_map.ptr;
+    if (o.region_layout != "none") {
+      host_ctx.region_offsets = d_region_offsets.ptr;
+      host_ctx.region_members = d_region_members.ptr;
+      host_ctx.node_regions = d_node_regions.ptr;
+      host_ctx.region_tile_offsets = d_region_tile_offsets.ptr;
+      host_ctx.region_tile_row_offsets = d_region_tile_row_offsets.ptr;
+      host_ctx.region_tile_tag_summaries = h_region_tile_tag_summaries.empty()
+          ? nullptr : d_region_tile_tag_summaries.ptr;
+      host_ctx.region_count = region_count;
+      host_ctx.region_local_lookup = o.local_lookup;
+      host_ctx.region_local_tile_budget = o.local_tile_budget;
+      host_ctx.region_bridge_threshold = o.local_bridge_threshold;
+      host_ctx.region_tile_bitplanes = h_region_tile_bitplanes.empty() ? nullptr : d_region_tile_bitplanes.ptr;
+      host_ctx.region_tile_count = h_region_tile_offsets.back();
+      host_ctx.region_members_contiguous = region_members_contiguous ? 1u : 0u;
+      host_ctx.region_exact_masks = o.local_exact_masks;
+    }
+    if (!h_twohop_offsets.empty()) {
+      host_ctx.twohop_offsets = d_twohop_offsets.ptr;
+      host_ctx.twohop_candidate_ids = d_twohop_candidate_ids.ptr;
+      host_ctx.twohop_group_offsets = d_twohop_group_offsets.ptr;
+      host_ctx.twohop_group_tag_summaries = d_twohop_group_tag_summaries.ptr;
+      host_ctx.twohop_feature_cache_enabled = 1u;
+      host_ctx.twohop_feature_tile_size = 16u;
+    }
     DeviceT<FilterCtxT> d_ctx(1);
     CUDA(cudaMemcpyAsync(d_ctx.ptr, &host_ctx, sizeof(host_ctx), cudaMemcpyHostToDevice, stream.value));
     CUDA(cudaStreamSynchronize(stream.value));
@@ -3501,7 +4129,7 @@ inline int run_search_driver_impl(int argc, char** argv) {
           use_online_schedule, d_cluster_rank.ptr, d_sorted_qids.ptr,
           use_generic_filter, use_generic_guidance,
           !h_cluster_offsets.empty() ? d_cluster_offsets.ptr : nullptr,
-          &generic_filter_data,
+          &seed_filter_data,
           use_generic_filter ? hp_query_preds.ptr : nullptr,
           use_generic_filter ? d_query_preds.ptr : nullptr);
     };
@@ -3534,6 +4162,15 @@ inline int run_search_driver_impl(int argc, char** argv) {
     std::vector<double> caller_vec, resident_vec, orig_vec;
     for (uint32_t r = 0; r < o.repetitions; ++r) {
       RepTiming rt{};
+      if (bridge_trace_slots != 0u) {
+        CUDA(cudaMemsetAsync(d_bridge_visits.ptr, 0, bridge_trace_slots * sizeof(navix_generic::BridgeVisit), stream.value));
+#if NAVIX_BRIDGE_VISIT_TRACE
+        CUDA(cudaMemsetAsync(d_bridge_origins.ptr, 0, bridge_trace_slots * sizeof(navix_generic::BridgeVisitOrigin), stream.value));
+#endif
+        CUDA(cudaMemsetAsync(d_bridge_candidates_before.ptr, 255, bridge_trace_slots * sizeof(uint32_t), stream.value));
+        CUDA(cudaMemsetAsync(d_bridge_candidates_after.ptr, 255, bridge_trace_slots * sizeof(uint32_t), stream.value));
+        CUDA(cudaStreamSynchronize(stream.value));
+      }
       run_single_pass(true, r, rt);
       if (o.timing_mode == "original-search") {
         CUDA(cudaMemcpyAsync(hp_ids.ptr, d_ids.ptr, d_ids.count * sizeof(uint32_t), cudaMemcpyDeviceToHost, stream.value));
@@ -3567,7 +4204,37 @@ inline int run_search_driver_impl(int argc, char** argv) {
     write_raw_checked(o.output / "final_ids.u32", hp_ids.ptr, hp_ids.count);
     write_raw_checked(o.output / "final_dists.f32", hp_dists.ptr, hp_dists.count);
     write_raw_checked(o.output / "iters.u32", hp_iters.ptr, hp_iters.count);
+    if (o.dump_routed_seeds != 0u && active_seed_ptr != nullptr) {
+      std::vector<uint32_t> routed_seeds(static_cast<size_t>(o.queries) * actual_num_seeds);
+      CUDA(cudaMemcpyAsync(routed_seeds.data(), active_seed_ptr,
+          routed_seeds.size() * sizeof(uint32_t), cudaMemcpyDeviceToHost, stream.value));
+      CUDA(cudaStreamSynchronize(stream.value));
+      write_raw_checked(o.output / "routed_seeds.u32", routed_seeds.data(), routed_seeds.size());
+    }
 
+    if (bridge_trace_slots != 0u) {
+      std::vector<navix_generic::BridgeVisit> visits(bridge_trace_slots);
+      CUDA(cudaMemcpy(visits.data(), d_bridge_visits.ptr,
+          visits.size() * sizeof(navix_generic::BridgeVisit), cudaMemcpyDeviceToHost));
+      write_raw_checked(o.output / "bridge_visits.bin", visits.data(), visits.size());
+      visits.clear();
+      visits.shrink_to_fit();
+#if NAVIX_BRIDGE_VISIT_TRACE
+      std::vector<navix_generic::BridgeVisitOrigin> origins(bridge_trace_slots);
+      CUDA(cudaMemcpy(origins.data(), d_bridge_origins.ptr,
+          origins.size() * sizeof(navix_generic::BridgeVisitOrigin), cudaMemcpyDeviceToHost));
+      write_raw_checked(o.output / "bridge_visit_origins.bin", origins.data(), origins.size());
+      origins.clear();
+      origins.shrink_to_fit();
+#endif
+      std::vector<uint32_t> candidates(bridge_trace_slots);
+      CUDA(cudaMemcpy(candidates.data(), d_bridge_candidates_before.ptr,
+          candidates.size() * sizeof(uint32_t), cudaMemcpyDeviceToHost));
+      write_raw_checked(o.output / "bridge_candidates_before.u32", candidates.data(), candidates.size());
+      CUDA(cudaMemcpy(candidates.data(), d_bridge_candidates_after.ptr,
+          candidates.size() * sizeof(uint32_t), cudaMemcpyDeviceToHost));
+      write_raw_checked(o.output / "bridge_candidates_after.u32", candidates.data(), candidates.size());
+    }
     std::vector<FileDigest> digests;
     for (const char* fn : {"repetitions_ids.u32", "repetitions_dists.f32", "repetitions_iters.u32", "final_ids.u32", "final_dists.f32", "iters.u32"}) {
       digests.push_back(hash_file(o.output / fn));
@@ -3592,4 +4259,3 @@ inline int run_search_driver_impl(int argc, char** argv) {
 }
 
 }  // namespace g0_guided_seeds_host
-

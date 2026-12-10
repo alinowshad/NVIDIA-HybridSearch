@@ -1,0 +1,63 @@
+-- The CXX compiler identification is GNU 13.3.0
+-- The CUDA compiler identification is NVIDIA 12.9.86
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /usr/bin/c++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Detecting CUDA compiler ABI info
+-- Detecting CUDA compiler ABI info - done
+-- Check for working CUDA compiler: /data2/ali/envs/cuvs-cpp-129/bin/nvcc - skipped
+-- Detecting CUDA compile features
+-- Detecting CUDA compile features - done
+-- Found CUDAToolkit: /data2/ali/envs/cuvs-cpp-129/targets/x86_64-linux/include (found version "12.9.86") 
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success
+-- Found Threads: TRUE  
+-- Found OpenMP_CXX: -fopenmp (found version "4.5") 
+-- Found OpenMP: TRUE (found version "4.5")  
+-- Configuring done (7.1s)
+-- Generating done (0.0s)
+-- Build files have been written to: /data1/ali/navix-compaction-github_20261210/baseline/build
+[ 50%] Building CUDA object CMakeFiles/search_b_corrected.dir/kernel/driver_b.cu.o
+/data1/ali/navix-compaction-github_20261210/baseline/kernel/neighbors/detail/cagra/jit_lto_kernels/../../../../device_common_jit.cuh(857): warning #177-D: variable "warp_id" was declared but never referenced
+    const uint32_t warp_id = threadIdx.x >> 5;
+                   ^
+          detected during:
+            instantiation of "void cuvs::neighbors::cagra::detail::single_cta_search::search_core<TOPK_BY_BITONIC_SORT,BITONIC_SORT_AND_MERGE_MULTI_WARPS,DataT,IndexT,DistanceT,SourceIndexT,BitsetT>(uintptr_t, DistanceT *, uint32_t, const DataT *, const IndexT *, uint32_t, const SourceIndexT *, unsigned int, uint64_t, const IndexT *, uint32_t, IndexT *, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t *, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, const cuvs::neighbors::cagra::detail::dataset_descriptor_base_t<DataT, IndexT, DistanceT> *, cuvs::neighbors::cagra::detail::cagra_sample_filter<SourceIndexT>, IndexT) [with TOPK_BY_BITONIC_SORT=true, BITONIC_SORT_AND_MERGE_MULTI_WARPS=false, DataT=float, IndexT=u32, DistanceT=float, SourceIndexT=u32, BitsetT=cuvs::neighbors::detail::bitset_filter_data_t<u32>]" at line 1191 of /data1/ali/navix-compaction-github_20261210/baseline/kernel/neighbors/detail/cagra/jit_lto_kernels/../../../../search_single_cta_jit.cuh
+            instantiation of "void cuvs::neighbors::cagra::detail::single_cta_search::search_kernel_jit<TOPK_BY_BITONIC_SORT,BITONIC_SORT_AND_MERGE_MULTI_WARPS,DataT,IndexT,DistanceT,SourceIndexT>(uintptr_t, DistanceT *, uint32_t, const DataT *, const IndexT *, uint32_t, const SourceIndexT *, unsigned int, uint64_t, const IndexT *, uint32_t, IndexT *, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t *, uint32_t, uint32_t, uint32_t, uint32_t, const cuvs::neighbors::cagra::detail::dataset_descriptor_base_t<DataT, IndexT, DistanceT> *, IndexT, cuvs::neighbors::cagra::detail::cagra_sample_filter<SourceIndexT>) [with TOPK_BY_BITONIC_SORT=true, BITONIC_SORT_AND_MERGE_MULTI_WARPS=false, DataT=float, IndexT=u32, DistanceT=float, SourceIndexT=u32]" at line 141 of /data1/ali/navix-compaction-github_20261210/baseline/kernel/driver_b.cu
+            instantiation of "void search_entry<MAX_ITOPK,BLOCK_SIZE>(u32 *, float *, const float *, const u32 *, u32 *, u32 *, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, const cuvs::neighbors::cagra::detail::BoundaryBase *, uint32_t, FilterCtx *, const u32 *, uint32_t, uint32_t) [with MAX_ITOPK=32U, BLOCK_SIZE=128U]" at line 258 of /data1/ali/navix-compaction-github_20261210/baseline/kernel/driver_b.cu
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+/data1/ali/navix-compaction-github_20261210/baseline/kernel/neighbors/detail/cagra/jit_lto_kernels/../../../../device_common_jit.cuh(859): warning #177-D: variable "num_warps" was declared but never referenced
+    const uint32_t num_warps = blockDim.x >> 5;
+                   ^
+          detected during:
+            instantiation of "void cuvs::neighbors::cagra::detail::single_cta_search::search_core<TOPK_BY_BITONIC_SORT,BITONIC_SORT_AND_MERGE_MULTI_WARPS,DataT,IndexT,DistanceT,SourceIndexT,BitsetT>(uintptr_t, DistanceT *, uint32_t, const DataT *, const IndexT *, uint32_t, const SourceIndexT *, unsigned int, uint64_t, const IndexT *, uint32_t, IndexT *, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t *, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, const cuvs::neighbors::cagra::detail::dataset_descriptor_base_t<DataT, IndexT, DistanceT> *, cuvs::neighbors::cagra::detail::cagra_sample_filter<SourceIndexT>, IndexT) [with TOPK_BY_BITONIC_SORT=true, BITONIC_SORT_AND_MERGE_MULTI_WARPS=false, DataT=float, IndexT=u32, DistanceT=float, SourceIndexT=u32, BitsetT=cuvs::neighbors::detail::bitset_filter_data_t<u32>]" at line 1191 of /data1/ali/navix-compaction-github_20261210/baseline/kernel/neighbors/detail/cagra/jit_lto_kernels/../../../../search_single_cta_jit.cuh
+            instantiation of "void cuvs::neighbors::cagra::detail::single_cta_search::search_kernel_jit<TOPK_BY_BITONIC_SORT,BITONIC_SORT_AND_MERGE_MULTI_WARPS,DataT,IndexT,DistanceT,SourceIndexT>(uintptr_t, DistanceT *, uint32_t, const DataT *, const IndexT *, uint32_t, const SourceIndexT *, unsigned int, uint64_t, const IndexT *, uint32_t, IndexT *, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t *, uint32_t, uint32_t, uint32_t, uint32_t, const cuvs::neighbors::cagra::detail::dataset_descriptor_base_t<DataT, IndexT, DistanceT> *, IndexT, cuvs::neighbors::cagra::detail::cagra_sample_filter<SourceIndexT>) [with TOPK_BY_BITONIC_SORT=true, BITONIC_SORT_AND_MERGE_MULTI_WARPS=false, DataT=float, IndexT=u32, DistanceT=float, SourceIndexT=u32]" at line 141 of /data1/ali/navix-compaction-github_20261210/baseline/kernel/driver_b.cu
+            instantiation of "void search_entry<MAX_ITOPK,BLOCK_SIZE>(u32 *, float *, const float *, const u32 *, u32 *, u32 *, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, const cuvs::neighbors::cagra::detail::BoundaryBase *, uint32_t, FilterCtx *, const u32 *, uint32_t, uint32_t) [with MAX_ITOPK=32U, BLOCK_SIZE=128U]" at line 258 of /data1/ali/navix-compaction-github_20261210/baseline/kernel/driver_b.cu
+
+[100%] Linking CUDA executable search_b_corrected
+[100%] Built target search_b_corrected
+[ 50%] Building CUDA object CMakeFiles/search_b_profile.dir/kernel/driver_b.cu.o
+/data1/ali/navix-compaction-github_20261210/baseline/kernel/neighbors/detail/cagra/jit_lto_kernels/../../../../device_common_jit.cuh(857): warning #177-D: variable "warp_id" was declared but never referenced
+    const uint32_t warp_id = threadIdx.x >> 5;
+                   ^
+          detected during:
+            instantiation of "void cuvs::neighbors::cagra::detail::single_cta_search::search_core<TOPK_BY_BITONIC_SORT,BITONIC_SORT_AND_MERGE_MULTI_WARPS,DataT,IndexT,DistanceT,SourceIndexT,BitsetT>(uintptr_t, DistanceT *, uint32_t, const DataT *, const IndexT *, uint32_t, const SourceIndexT *, unsigned int, uint64_t, const IndexT *, uint32_t, IndexT *, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t *, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, const cuvs::neighbors::cagra::detail::dataset_descriptor_base_t<DataT, IndexT, DistanceT> *, cuvs::neighbors::cagra::detail::cagra_sample_filter<SourceIndexT>, IndexT) [with TOPK_BY_BITONIC_SORT=true, BITONIC_SORT_AND_MERGE_MULTI_WARPS=false, DataT=float, IndexT=u32, DistanceT=float, SourceIndexT=u32, BitsetT=cuvs::neighbors::detail::bitset_filter_data_t<u32>]" at line 1191 of /data1/ali/navix-compaction-github_20261210/baseline/kernel/neighbors/detail/cagra/jit_lto_kernels/../../../../search_single_cta_jit.cuh
+            instantiation of "void cuvs::neighbors::cagra::detail::single_cta_search::search_kernel_jit<TOPK_BY_BITONIC_SORT,BITONIC_SORT_AND_MERGE_MULTI_WARPS,DataT,IndexT,DistanceT,SourceIndexT>(uintptr_t, DistanceT *, uint32_t, const DataT *, const IndexT *, uint32_t, const SourceIndexT *, unsigned int, uint64_t, const IndexT *, uint32_t, IndexT *, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t *, uint32_t, uint32_t, uint32_t, uint32_t, const cuvs::neighbors::cagra::detail::dataset_descriptor_base_t<DataT, IndexT, DistanceT> *, IndexT, cuvs::neighbors::cagra::detail::cagra_sample_filter<SourceIndexT>) [with TOPK_BY_BITONIC_SORT=true, BITONIC_SORT_AND_MERGE_MULTI_WARPS=false, DataT=float, IndexT=u32, DistanceT=float, SourceIndexT=u32]" at line 141 of /data1/ali/navix-compaction-github_20261210/baseline/kernel/driver_b.cu
+            instantiation of "void search_entry<MAX_ITOPK,BLOCK_SIZE>(u32 *, float *, const float *, const u32 *, u32 *, u32 *, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, const cuvs::neighbors::cagra::detail::BoundaryBase *, uint32_t, FilterCtx *, const u32 *, uint32_t, uint32_t) [with MAX_ITOPK=32U, BLOCK_SIZE=128U]" at line 258 of /data1/ali/navix-compaction-github_20261210/baseline/kernel/driver_b.cu
+
+Remark: The warnings can be suppressed with "-diag-suppress <warning-number>"
+
+/data1/ali/navix-compaction-github_20261210/baseline/kernel/neighbors/detail/cagra/jit_lto_kernels/../../../../device_common_jit.cuh(859): warning #177-D: variable "num_warps" was declared but never referenced
+    const uint32_t num_warps = blockDim.x >> 5;
+                   ^
+          detected during:
+            instantiation of "void cuvs::neighbors::cagra::detail::single_cta_search::search_core<TOPK_BY_BITONIC_SORT,BITONIC_SORT_AND_MERGE_MULTI_WARPS,DataT,IndexT,DistanceT,SourceIndexT,BitsetT>(uintptr_t, DistanceT *, uint32_t, const DataT *, const IndexT *, uint32_t, const SourceIndexT *, unsigned int, uint64_t, const IndexT *, uint32_t, IndexT *, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t *, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, const cuvs::neighbors::cagra::detail::dataset_descriptor_base_t<DataT, IndexT, DistanceT> *, cuvs::neighbors::cagra::detail::cagra_sample_filter<SourceIndexT>, IndexT) [with TOPK_BY_BITONIC_SORT=true, BITONIC_SORT_AND_MERGE_MULTI_WARPS=false, DataT=float, IndexT=u32, DistanceT=float, SourceIndexT=u32, BitsetT=cuvs::neighbors::detail::bitset_filter_data_t<u32>]" at line 1191 of /data1/ali/navix-compaction-github_20261210/baseline/kernel/neighbors/detail/cagra/jit_lto_kernels/../../../../search_single_cta_jit.cuh
+            instantiation of "void cuvs::neighbors::cagra::detail::single_cta_search::search_kernel_jit<TOPK_BY_BITONIC_SORT,BITONIC_SORT_AND_MERGE_MULTI_WARPS,DataT,IndexT,DistanceT,SourceIndexT>(uintptr_t, DistanceT *, uint32_t, const DataT *, const IndexT *, uint32_t, const SourceIndexT *, unsigned int, uint64_t, const IndexT *, uint32_t, IndexT *, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t *, uint32_t, uint32_t, uint32_t, uint32_t, const cuvs::neighbors::cagra::detail::dataset_descriptor_base_t<DataT, IndexT, DistanceT> *, IndexT, cuvs::neighbors::cagra::detail::cagra_sample_filter<SourceIndexT>) [with TOPK_BY_BITONIC_SORT=true, BITONIC_SORT_AND_MERGE_MULTI_WARPS=false, DataT=float, IndexT=u32, DistanceT=float, SourceIndexT=u32]" at line 141 of /data1/ali/navix-compaction-github_20261210/baseline/kernel/driver_b.cu
+            instantiation of "void search_entry<MAX_ITOPK,BLOCK_SIZE>(u32 *, float *, const float *, const u32 *, u32 *, u32 *, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, const cuvs::neighbors::cagra::detail::BoundaryBase *, uint32_t, FilterCtx *, const u32 *, uint32_t, uint32_t) [with MAX_ITOPK=32U, BLOCK_SIZE=128U]" at line 258 of /data1/ali/navix-compaction-github_20261210/baseline/kernel/driver_b.cu
+
+[100%] Linking CUDA executable search_b_profile
+[100%] Built target search_b_profile

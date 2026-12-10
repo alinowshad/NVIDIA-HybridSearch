@@ -707,6 +707,8 @@ def run_gpu_benchmark(
     base_num_attrs_path: Optional[Path] = None,
     query_ranges_path: Optional[Path] = None,
     query_dnf_path: Optional[Path] = None,
+    twohop_feature_cache_path: Optional[Path] = None,
+    twohop_feature_order: str = "feature",
     edge_bits: Optional[int] = None,
     hop2_bloom: Optional[int] = None,
     filter_mode: Optional[str] = None,
@@ -803,6 +805,9 @@ def run_gpu_benchmark(
         cmd.extend(["--query-ranges", str(query_ranges_path)])
     if query_dnf_path is not None:
         cmd.extend(["--query-dnf", str(query_dnf_path)])
+    if twohop_feature_cache_path is not None:
+        cmd.extend(["--twohop-feature-cache", str(twohop_feature_cache_path)])
+        cmd.extend(["--twohop-feature-order", twohop_feature_order])
     if edge_bits is not None:
         cmd.extend(["--edge-bits", str(int(edge_bits))])
     if hop2_bloom is not None:
@@ -823,11 +828,26 @@ def run_gpu_benchmark(
             cmd.extend(["--entry-ids", str(entry_ids_path)])
 
     proc = subprocess.run(cmd, capture_output=True, text=True, check=False, env=env)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    (output_dir / "console.log").write_text(
+        proc.stdout + proc.stderr, encoding="utf-8"
+    )
     if proc.returncode != 0:
         raise RuntimeError(
             f"GPU binary failed (rc={proc.returncode}):\nCMD: {' '.join(cmd)}\n"
             f"STDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}"
         )
+
+    (output_dir / "command.json").write_text(
+        json.dumps({
+            "argv": cmd,
+            "environment": {
+                key: value for key, value in (env or {}).items()
+                if key in {"CUDA_VISIBLE_DEVICES", "OMP_NUM_THREADS"}
+            },
+        }, indent=2) + "\n",
+        encoding="utf-8",
+    )
 
     timings = json.loads((output_dir / "timings.json").read_text(encoding="utf-8"))
     pred_ids = np.fromfile(output_dir / "final_ids.u32", dtype="<u4").reshape(queries, TOPK)

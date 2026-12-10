@@ -1,0 +1,1794 @@
+{
+  "schema": "bridge_queue_compaction_full1m10k_v1",
+  "data_rows": 1000000,
+  "queries": 10000,
+  "query_order": "original unsorted order",
+  "established_reference": {
+    "caller_qps": 615292,
+    "mixed_recall_pct": 88.394,
+    "one_tag_recall_pct": 96.772,
+    "two_tag_and_recall_pct": 80.016
+  },
+  "arguments": {
+    "baseline_command": "/data1/ali/navix-bridge-compaction_20261210/mixed_command.json",
+    "binary": "/data1/ali/navix-bridge-compaction_20261210/build/search_b_compact",
+    "profile_binary": "/data1/ali/navix-bridge-compaction_20261210/build/search_b_compact_profile",
+    "baseline_profile_binary": "/data1/ali/navix-bridge-return_20261210/original_search_b_profile",
+    "output": "/data1/ali/navix-bridge-compaction_20261210/mixed_attribute_cap32",
+    "gpu": 0,
+    "return_only": false,
+    "compaction_only": true,
+    "previous_binary": "/data1/ali/navix-bridge-return_20261210/build/search_b_return",
+    "previous_profile_binary": "/data1/ali/navix-bridge-return_20261210/build/search_b_return_profile",
+    "compaction_mode": 1,
+    "return_layout": "attribute",
+    "empty_only": false,
+    "pairs": 2,
+    "cap": 32,
+    "baseline_cap": 32,
+    "budget_mib": 256,
+    "layouts": [
+      "row",
+      "attribute"
+    ],
+    "modes": [
+      1,
+      2
+    ]
+  },
+  "runs": [
+    {
+      "pair": 1,
+      "variant": "baseline",
+      "profiled": false,
+      "mask_mode": 0,
+      "mask_layout": "row",
+      "output_dir": "/data1/ali/navix-bridge-compaction_20261210/mixed_attribute_cap32/pair_1_baseline",
+      "correctness": [
+        {
+          "recall_at_10_pct": 88.375,
+          "recall_by_family": {
+            "one_tag": {
+              "queries": 5000,
+              "recall_at_10_pct": 96.742
+            },
+            "two_tag_and": {
+              "queries": 5000,
+              "recall_at_10_pct": 80.008
+            }
+          },
+          "filter_violations": 0,
+          "filter_checked_ids": 100000,
+          "duplicate_ids": 0,
+          "short_result_queries": 0,
+          "empty_result_queries": 0
+        },
+        {
+          "recall_at_10_pct": 88.364,
+          "recall_by_family": {
+            "one_tag": {
+              "queries": 5000,
+              "recall_at_10_pct": 96.722
+            },
+            "two_tag_and": {
+              "queries": 5000,
+              "recall_at_10_pct": 80.006
+            }
+          },
+          "filter_violations": 0,
+          "filter_checked_ids": 100000,
+          "duplicate_ids": 0,
+          "short_result_queries": 0,
+          "empty_result_queries": 0
+        },
+        {
+          "recall_at_10_pct": 88.351,
+          "recall_by_family": {
+            "one_tag": {
+              "queries": 5000,
+              "recall_at_10_pct": 96.712
+            },
+            "two_tag_and": {
+              "queries": 5000,
+              "recall_at_10_pct": 79.99
+            }
+          },
+          "filter_violations": 0,
+          "filter_checked_ids": 100000,
+          "duplicate_ids": 0,
+          "short_result_queries": 0,
+          "empty_result_queries": 0
+        },
+        {
+          "recall_at_10_pct": 88.351,
+          "recall_by_family": {
+            "one_tag": {
+              "queries": 5000,
+              "recall_at_10_pct": 96.702
+            },
+            "two_tag_and": {
+              "queries": 5000,
+              "recall_at_10_pct": 80.0
+            }
+          },
+          "filter_violations": 0,
+          "filter_checked_ids": 100000,
+          "duplicate_ids": 0,
+          "short_result_queries": 0,
+          "empty_result_queries": 0
+        },
+        {
+          "recall_at_10_pct": 88.374,
+          "recall_by_family": {
+            "one_tag": {
+              "queries": 5000,
+              "recall_at_10_pct": 96.74
+            },
+            "two_tag_and": {
+              "queries": 5000,
+              "recall_at_10_pct": 80.008
+            }
+          },
+          "filter_violations": 0,
+          "filter_checked_ids": 100000,
+          "duplicate_ids": 0,
+          "short_result_queries": 0,
+          "empty_result_queries": 0
+        }
+      ],
+      "caller_ms": [
+        17.629858,
+        17.507925,
+        17.396078,
+        17.385078,
+        17.486322
+      ],
+      "resident_ms": [
+        17.2482567,
+        17.1260796,
+        17.0103035,
+        16.9987526,
+        17.1012802
+      ],
+      "caller_qps": 571875.549,
+      "resident_qps": 584751.543,
+      "resident_index_payload_bytes": 646382100,
+      "extra_guidance_index_bytes": 132100,
+      "setup_timings_ms": {
+        "load_host_ms": 507.901738,
+        "setup_index_ms": 119.306786,
+        "extra_guidance_index_bytes": 132100
+      },
+      "kernel_resources": {
+        "active_ctas_per_sm": 6,
+        "num_regs": 78,
+        "static_shared_bytes": 3088,
+        "local_bytes": 8,
+        "dynamic_shared_bytes": 4721,
+        "max_threads_per_block": 128
+      },
+      "mask_build": null,
+      "identical_routed_seed_ids": true
+    },
+    {
+      "pair": 1,
+      "variant": "control_disabled",
+      "profiled": false,
+      "mask_mode": 0,
+      "mask_layout": "attribute",
+      "output_dir": "/data1/ali/navix-bridge-compaction_20261210/mixed_attribute_cap32/pair_1_control_disabled",
+      "correctness": [
+        {
+          "recall_at_10_pct": 88.388,
+          "recall_by_family": {
+            "one_tag": {
+              "queries": 5000,
+              "recall_at_10_pct": 96.772
+            },
+            "two_tag_and": {
+              "queries": 5000,
+              "recall_at_10_pct": 80.004
+            }
+          },
+          "filter_violations": 0,
+          "filter_checked_ids": 100000,
+          "duplicate_ids": 0,
+          "short_result_queries": 0,
+          "empty_result_queries": 0
+        },
+        {
+          "recall_at_10_pct": 88.353,
+          "recall_by_family": {
+            "one_tag": {
+              "queries": 5000,
+              "recall_at_10_pct": 96.698
+            },
+            "two_tag_and": {
+              "queries": 5000,
+              "recall_at_10_pct": 80.008
+            }
+          },
+          "filter_violations": 0,
+          "filter_checked_ids": 100000,
+          "duplicate_ids": 0,
+          "short_result_queries": 0,
+          "empty_result_queries": 0
+        },
+        {
+          "recall_at_10_pct": 88.377,
+          "recall_by_family": {
+            "one_tag": {
+              "queries": 5000,
+              "recall_at_10_pct": 96.746
+            },
+            "two_tag_and": {
+              "queries": 5000,
+              "recall_at_10_pct": 80.008
+            }
+          },
+          "filter_violations": 0,
+          "filter_checked_ids": 100000,
+          "duplicate_ids": 0,
+          "short_result_queries": 0,
+          "empty_result_queries": 0
+        },
+        {
+          "recall_at_10_pct": 88.361,
+          "recall_by_family": {
+            "one_tag": {
+              "queries": 5000,
+              "recall_at_10_pct": 96.716
+            },
+            "two_tag_and": {
+              "queries": 5000,
+              "recall_at_10_pct": 80.006
+            }
+          },
+          "filter_violations": 0,
+          "filter_checked_ids": 100000,
+          "duplicate_ids": 0,
+          "short_result_queries": 0,
+          "empty_result_queries": 0
+        },
+        {
+          "recall_at_10_pct": 88.372,
+          "recall_by_family": {
+            "one_tag": {
+              "queries": 5000,
+              "recall_at_10_pct": 96.744
+            },
+            "two_tag_and": {
+              "queries": 5000,
+              "recall_at_10_pct": 80.0
+            }
+          },
+          "filter_violations": 0,
+          "filter_checked_ids": 100000,
+          "duplicate_ids": 0,
+          "short_result_queries": 0,
+          "empty_result_queries": 0
+        }
+      ],
+      "caller_ms": [
+        17.755564,
+        17.613965,
+        17.53476,
+        17.515824,
+        17.621533
+      ],
+      "resident_ms": [
+        17.3635521,
+        17.2201271,
+        17.1527042,
+        17.1286392,
+        17.2376003
+      ],
+      "caller_qps": 567731.343,
+      "resident_qps": 580715.806,
+      "resident_index_payload_bytes": 646382100,
+      "extra_guidance_index_bytes": 132100,
+      "setup_timings_ms": {
+        "load_host_ms": 563.186327,
+        "setup_index_ms": 127.375146,
+        "extra_guidance_index_bytes": 132100
+      },
+      "kernel_resources": {
+        "active_ctas_per_sm": 6,
+        "num_regs": 80,
+        "static_shared_bytes": 3664,
+        "local_bytes": 24,
+        "dynamic_shared_bytes": 4721,
+        "max_threads_per_block": 128
+      },
+      "mask_build": null,
+      "identical_routed_seed_ids": true
+    },
+    {
+      "pair": 1,
+      "variant": "return_rows",
+      "profiled": false,
+      "mask_mode": 0,
+      "mask_layout": "attribute",
+      "output_dir": "/data1/ali/navix-bridge-compaction_20261210/mixed_attribute_cap32/pair_1_return_rows",
+      "correctness": [
+        {
+          "recall_at_10_pct": 88.373,
+          "recall_by_family": {
+            "one_tag": {
+              "queries": 5000,
+              "recall_at_10_pct": 96.732
+            },
+            "two_tag_and": {
+              "queries": 5000,
+              "recall_at_10_pct": 80.014
+            }
+          },
+          "filter_violations": 0,
+          "filter_checked_ids": 100000,
+          "duplicate_ids": 0,
+          "short_result_queries": 0,
+          "empty_result_queries": 0
+        },
+        {
+          "recall_at_10_pct": 88.397,
+          "recall_by_family": {
+            "one_tag": {
+              "queries": 5000,
+              "recall_at_10_pct": 96.778
+            },
+            "two_tag_and": {
+              "queries": 5000,
+              "recall_at_10_pct": 80.016
+            }
+          },
+          "filter_violations": 0,
+          "filter_checked_ids": 100000,
+          "duplicate_ids": 0,
+          "short_result_queries": 0,
+          "empty_result_queries": 0
+        },
+        {
+          "recall_at_10_pct": 88.385,
+          "recall_by_family": {
+            "one_tag": {
+              "queries": 5000,
+              "recall_at_10_pct": 96.768
+            },
+            "two_tag_and": {
+              "queries": 5000,
+              "recall_at_10_pct": 80.002
+            }
+          },
+          "filter_violations": 0,
+          "filter_checked_ids": 100000,
+          "duplicate_ids": 0,
+          "short_result_queries": 0,
+          "empty_result_queries": 0
+        },
+        {
+          "recall_at_10_pct": 88.392,
+          "recall_by_family": {
+            "one_tag": {
+              "queries": 5000,
+              "recall_at_10_pct": 96.776
+            },
+            "two_tag_and": {
+              "queries": 5000,
+              "recall_at_10_pct": 80.008
+            }
+          },
+          "filter_violations": 0,
+          "filter_checked_ids": 100000,
+          "duplicate_ids": 0,
+          "short_result_queries": 0,
+          "empty_result_queries": 0
+        },
+        {
+          "recall_at_10_pct": 88.401,
+          "recall_by_family": {
+            "one_tag": {
+              "queries": 5000,
+              "recall_at_10_pct": 96.802
+            },
+            "two_tag_and": {
+              "queries": 5000,
+              "recall_at_10_pct": 80.0
+            }
+          },
+          "filter_violations": 0,
+          "filter_checked_ids": 100000,
+          "duplicate_ids": 0,
+          "short_result_queries": 0,
+          "empty_result_queries": 0
+        }
+      ],
+      "caller_ms": [
+        17.35476,
+        17.27324,
+        17.264251,
+        17.287079,
+        17.338574
+      ],
+      "resident_ms": [
+        16.9711361,
+        16.8890553,
+        16.8755207,
+        16.9003849,
+        16.9510403
+      ],
+      "caller_qps": 578466.727,
+      "resident_qps": 591702.5,
+      "resident_index_payload_bytes": 882382300,
+      "extra_guidance_index_bytes": 236132300,
+      "setup_timings_ms": {
+        "load_host_ms": 521.462081,
+        "setup_index_ms": 1956.070209,
+        "extra_guidance_index_bytes": 236132300
+      },
+      "kernel_resources": {
+        "active_ctas_per_sm": 6,
+        "num_regs": 80,
+        "static_shared_bytes": 3536,
+        "local_bytes": 16,
+        "dynamic_shared_bytes": 4721,
+        "max_threads_per_block": 128
+      },
+      "mask_build": {
+        "slots": 50,
+        "bytes": 200000200,
+        "build_ms": 1817.07
+      },
+      "identical_routed_seed_ids": true
+    },
+    {
+      "pair": 1,
+      "variant": "compact_rows",
+      "profiled": false,
+      "mask_mode": 0,
+      "mask_layout": "attribute",
+      "output_dir": "/data1/ali/navix-bridge-compaction_20261210/mixed_attribute_cap32/pair_1_compact_rows",
+      "correctness": [
+        {
+          "recall_at_10_pct": 88.378,
+          "recall_by_family": {
+            "one_tag": {
+              "queries": 5000,
+              "recall_at_10_pct": 96.756
+            },
+            "two_tag_and": {
+              "queries": 5000,
+              "recall_at_10_pct": 80.0
+            }
+          },
+          "filter_violations": 0,
+          "filter_checked_ids": 100000,
+          "duplicate_ids": 0,
+          "short_result_queries": 0,
+          "empty_result_queries": 0
+        },
+        {
+          "recall_at_10_pct": 88.386,
+          "recall_by_family": {
+            "one_tag": {
+              "queries": 5000,
+              "recall_at_10_pct": 96.766
+            },
+            "two_tag_and": {
+              "queries": 5000,
+              "recall_at_10_pct": 80.006
+            }
+          },
+          "filter_violations": 0,
+          "filter_checked_ids": 100000,
+          "duplicate_ids": 0,
+          "short_result_queries": 0,
+          "empty_result_queries": 0
+        },
+        {
+          "recall_at_10_pct": 88.381,
+          "recall_by_family": {
+            "one_tag": {
+              "queries": 5000,
+              "recall_at_10_pct": 96.748
+            },
+            "two_tag_and": {
+              "queries": 5000,
+              "recall_at_10_pct": 80.014
+            }
+          },
+          "filter_violations": 0,
+          "filter_checked_ids": 100000,
+          "duplicate_ids": 0,
+          "short_result_queries": 0,
+          "empty_result_queries": 0
+        },
+        {
+          "recall_at_10_pct": 88.353,
+          "recall_by_family": {
+            "one_tag": {
+              "queries": 5000,
+              "recall_at_10_pct": 96.69
+            },
+            "two_tag_and": {
+              "queries": 5000,
+              "recall_at_10_pct": 80.016
+            }
+          },
+          "filter_violations": 0,
+          "filter_checked_ids": 100000,
+          "duplicate_ids": 0,
+          "short_result_queries": 0,
+          "empty_result_queries": 0
+        },
+        {
+          "recall_at_10_pct": 88.4,
+          "recall_by_family": {
+            "one_tag": {
+              "queries": 5000,
+              "recall_at_10_pct": 96.792
+            },
+            "two_tag_and": {
+              "queries": 5000,
+              "recall_at_10_pct": 80.008
+            }
+          },
+          "filter_violations": 0,
+          "filter_checked_ids": 100000,
+          "duplicate_ids": 0,
+          "short_result_queries": 0,
+          "empty_result_queries": 0
+        }
+      ],
+      "caller_ms": [
+        11.6183,
+        11.621693,
+        11.606375,
+        11.594079,
+        11.614364
+      ],
+      "resident_ms": [
+        11.2365122,
+        11.2355518,
+        11.2221441,
+        11.2088003,
+        11.2342396
+      ],
+      "caller_qps": 861002.807,
+      "resident_qps": 890135.904,
+      "resident_index_payload_bytes": 882382300,
+      "extra_guidance_index_bytes": 236132300,
+      "setup_timings_ms": {
+        "load_host_ms": 550.058192,
+        "setup_index_ms": 2134.56905,
+        "extra_guidance_index_bytes": 236132300
+      },
+      "kernel_resources": {
+        "active_ctas_per_sm": 6,
+        "num_regs": 80,
+        "static_shared_bytes": 3664,
+        "local_bytes": 24,
+        "dynamic_shared_bytes": 4721,
+        "max_threads_per_block": 128
+      },
+      "mask_build": {
+        "slots": 50,
+        "bytes": 200000200,
+        "build_ms": 1995.11
+      },
+      "identical_routed_seed_ids": true
+    },
+    {
+      "pair": 2,
+      "variant": "compact_rows",
+      "profiled": false,
+      "mask_mode": 0,
+      "mask_layout": "attribute",
+      "output_dir": "/data1/ali/navix-bridge-compaction_20261210/mixed_attribute_cap32/pair_2_compact_rows",
+      "correctness": [
+        {
+          "recall_at_10_pct": 88.358,
+          "recall_by_family": {
+            "one_tag": {
+              "queries": 5000,
+              "recall_at_10_pct": 96.702
+            },
+            "two_tag_and": {
+              "queries": 5000,
+              "recall_at_10_pct": 80.014
+            }
+          },
+          "filter_violations": 0,
+          "filter_checked_ids": 100000,
+          "duplicate_ids": 0,
+          "short_result_queries": 0,
+          "empty_result_queries": 0
+        },
+        {
+          "recall_at_10_pct": 88.355,
+          "recall_by_family": {
+            "one_tag": {
+              "queries": 5000,
+              "recall_at_10_pct": 96.7
+            },
+            "two_tag_and": {
+              "queries": 5000,
+              "recall_at_10_pct": 80.01
+            }
+          },
+          "filter_violations": 0,
+          "filter_checked_ids": 100000,
+          "duplicate_ids": 0,
+          "short_result_queries": 0,
+          "empty_result_queries": 0
+        },
+        {
+          "recall_at_10_pct": 88.411,
+          "recall_by_family": {
+            "one_tag": {
+              "queries": 5000,
+              "recall_at_10_pct": 96.816
+            },
+            "two_tag_and": {
+              "queries": 5000,
+              "recall_at_10_pct": 80.006
+            }
+          },
+          "filter_violations": 0,
+          "filter_checked_ids": 100000,
+          "duplicate_ids": 0,
+          "short_result_queries": 0,
+          "empty_result_queries": 0
+        },
+        {
+          "recall_at_10_pct": 88.369,
+          "recall_by_family": {
+            "one_tag": {
+              "queries": 5000,
+              "recall_at_10_pct": 96.746
+            },
+            "two_tag_and": {
+              "queries": 5000,
+              "recall_at_10_pct": 79.992
+            }
+          },
+          "filter_violations": 0,
+          "filter_checked_ids": 100000,
+          "duplicate_ids": 0,
+          "short_result_queries": 0,
+          "empty_result_queries": 0
+        },
+        {
+          "recall_at_10_pct": 88.409,
+          "recall_by_family": {
+            "one_tag": {
+              "queries": 5000,
+              "recall_at_10_pct": 96.822
+            },
+            "two_tag_and": {
+              "queries": 5000,
+              "recall_at_10_pct": 79.996
+            }
+          },
+          "filter_violations": 0,
+          "filter_checked_ids": 100000,
+          "duplicate_ids": 0,
+          "short_result_queries": 0,
+          "empty_result_queries": 0
+        }
+      ],
+      "caller_ms": [
+        11.608443,
+        11.616751,
+        11.631424,
+        11.621987,
+        11.631814
+      ],
+      "resident_ms": [
+        11.2225924,
+        11.2302723,
+        11.2458563,
+        11.2357759,
+        11.2454081
+      ],
+      "caller_qps": 860438.065,
+      "resident_qps": 890014.187,
+      "resident_index_payload_bytes": 882382300,
+      "extra_guidance_index_bytes": 236132300,
+      "setup_timings_ms": {
+        "load_host_ms": 585.291798,
+        "setup_index_ms": 2274.089675,
+        "extra_guidance_index_bytes": 236132300
+      },
+      "kernel_resources": {
+        "active_ctas_per_sm": 6,
+        "num_regs": 80,
+        "static_shared_bytes": 3664,
+        "local_bytes": 24,
+        "dynamic_shared_bytes": 4721,
+        "max_threads_per_block": 128
+      },
+      "mask_build": {
+        "slots": 50,
+        "bytes": 200000200,
+        "build_ms": 2067.83
+      },
+      "identical_routed_seed_ids": true
+    },
+    {
+      "pair": 2,
+      "variant": "return_rows",
+      "profiled": false,
+      "mask_mode": 0,
+      "mask_layout": "attribute",
+      "output_dir": "/data1/ali/navix-bridge-compaction_20261210/mixed_attribute_cap32/pair_2_return_rows",
+      "correctness": [
+        {
+          "recall_at_10_pct": 88.377,
+          "recall_by_family": {
+            "one_tag": {
+              "queries": 5000,
+              "recall_at_10_pct": 96.752
+            },
+            "two_tag_and": {
+              "queries": 5000,
+              "recall_at_10_pct": 80.002
+            }
+          },
+          "filter_violations": 0,
+          "filter_checked_ids": 100000,
+          "duplicate_ids": 0,
+          "short_result_queries": 0,
+          "empty_result_queries": 0
+        },
+        {
+          "recall_at_10_pct": 88.408,
+          "recall_by_family": {
+            "one_tag": {
+              "queries": 5000,
+              "recall_at_10_pct": 96.806
+            },
+            "two_tag_and": {
+              "queries": 5000,
+              "recall_at_10_pct": 80.01
+            }
+          },
+          "filter_violations": 0,
+          "filter_checked_ids": 100000,
+          "duplicate_ids": 0,
+          "short_result_queries": 0,
+          "empty_result_queries": 0
+        },
+        {
+          "recall_at_10_pct": 88.403,
+          "recall_by_family": {
+            "one_tag": {
+              "queries": 5000,
+              "recall_at_10_pct": 96.8
+            },
+            "two_tag_and": {
+              "queries": 5000,
+              "recall_at_10_pct": 80.006
+            }
+          },
+          "filter_violations": 0,
+          "filter_checked_ids": 100000,
+          "duplicate_ids": 0,
+          "short_result_queries": 0,
+          "empty_result_queries": 0
+        },
+        {
+          "recall_at_10_pct": 88.384,
+          "recall_by_family": {
+            "one_tag": {
+              "queries": 5000,
+              "recall_at_10_pct": 96.766
+            },
+            "two_tag_and": {
+              "queries": 5000,
+              "recall_at_10_pct": 80.002
+            }
+          },
+          "filter_violations": 0,
+          "filter_checked_ids": 100000,
+          "duplicate_ids": 0,
+          "short_result_queries": 0,
+          "empty_result_queries": 0
+        },
+        {
+          "recall_at_10_pct": 88.333,
+          "recall_by_family": {
+            "one_tag": {
+              "queries": 5000,
+              "recall_at_10_pct": 96.656
+            },
+            "two_tag_and": {
+              "queries": 5000,
+              "recall_at_10_pct": 80.01
+            }
+          },
+          "filter_violations": 0,
+          "filter_checked_ids": 100000,
+          "duplicate_ids": 0,
+          "short_result_queries": 0,
+          "empty_result_queries": 0
+        }
+      ],
+      "caller_ms": [
+        17.313455,
+        17.299341,
+        17.274635,
+        17.277204,
+        17.249964
+      ],
+      "resident_ms": [
+        16.9283848,
+        16.9147511,
+        16.8905277,
+        16.8941765,
+        16.8630714
+      ],
+      "caller_qps": 578797.356,
+      "resident_qps": 591919.944,
+      "resident_index_payload_bytes": 882382300,
+      "extra_guidance_index_bytes": 236132300,
+      "setup_timings_ms": {
+        "load_host_ms": 581.796399,
+        "setup_index_ms": 2349.498829,
+        "extra_guidance_index_bytes": 236132300
+      },
+      "kernel_resources": {
+        "active_ctas_per_sm": 6,
+        "num_regs": 80,
+        "static_shared_bytes": 3536,
+        "local_bytes": 16,
+        "dynamic_shared_bytes": 4721,
+        "max_threads_per_block": 128
+      },
+      "mask_build": {
+        "slots": 50,
+        "bytes": 200000200,
+        "build_ms": 2142.65
+      },
+      "identical_routed_seed_ids": true
+    },
+    {
+      "pair": 2,
+      "variant": "control_disabled",
+      "profiled": false,
+      "mask_mode": 0,
+      "mask_layout": "attribute",
+      "output_dir": "/data1/ali/navix-bridge-compaction_20261210/mixed_attribute_cap32/pair_2_control_disabled",
+      "correctness": [
+        {
+          "recall_at_10_pct": 88.405,
+          "recall_by_family": {
+            "one_tag": {
+              "queries": 5000,
+              "recall_at_10_pct": 96.81
+            },
+            "two_tag_and": {
+              "queries": 5000,
+              "recall_at_10_pct": 80.0
+            }
+          },
+          "filter_violations": 0,
+          "filter_checked_ids": 100000,
+          "duplicate_ids": 0,
+          "short_result_queries": 0,
+          "empty_result_queries": 0
+        },
+        {
+          "recall_at_10_pct": 88.382,
+          "recall_by_family": {
+            "one_tag": {
+              "queries": 5000,
+              "recall_at_10_pct": 96.758
+            },
+            "two_tag_and": {
+              "queries": 5000,
+              "recall_at_10_pct": 80.006
+            }
+          },
+          "filter_violations": 0,
+          "filter_checked_ids": 100000,
+          "duplicate_ids": 0,
+          "short_result_queries": 0,
+          "empty_result_queries": 0
+        },
+        {
+          "recall_at_10_pct": 88.377,
+          "recall_by_family": {
+            "one_tag": {
+              "queries": 5000,
+              "recall_at_10_pct": 96.758
+            },
+            "two_tag_and": {
+              "queries": 5000,
+              "recall_at_10_pct": 79.996
+            }
+          },
+          "filter_violations": 0,
+          "filter_checked_ids": 100000,
+          "duplicate_ids": 0,
+          "short_result_queries": 0,
+          "empty_result_queries": 0
+        },
+        {
+          "recall_at_10_pct": 88.326,
+          "recall_by_family": {
+            "one_tag": {
+              "queries": 5000,
+              "recall_at_10_pct": 96.642
+            },
+            "two_tag_and": {
+              "queries": 5000,
+              "recall_at_10_pct": 80.01
+            }
+          },
+          "filter_violations": 0,
+          "filter_checked_ids": 100000,
+          "duplicate_ids": 0,
+          "short_result_queries": 0,
+          "empty_result_queries": 0
+        },
+        {
+          "recall_at_10_pct": 88.359,
+          "recall_by_family": {
+            "one_tag": {
+              "queries": 5000,
+              "recall_at_10_pct": 96.714
+            },
+            "two_tag_and": {
+              "queries": 5000,
+              "recall_at_10_pct": 80.004
+            }
+          },
+          "filter_violations": 0,
+          "filter_checked_ids": 100000,
+          "duplicate_ids": 0,
+          "short_result_queries": 0,
+          "empty_result_queries": 0
+        }
+      ],
+      "caller_ms": [
+        17.509403,
+        17.536454,
+        17.526665,
+        17.46231,
+        17.3133
+      ],
+      "resident_ms": [
+        17.1304321,
+        17.1477127,
+        17.145792,
+        17.0792637,
+        16.9298248
+      ],
+      "caller_qps": 571121.7,
+      "resident_qps": 583756.436,
+      "resident_index_payload_bytes": 646382100,
+      "extra_guidance_index_bytes": 132100,
+      "setup_timings_ms": {
+        "load_host_ms": 553.632798,
+        "setup_index_ms": 131.814309,
+        "extra_guidance_index_bytes": 132100
+      },
+      "kernel_resources": {
+        "active_ctas_per_sm": 6,
+        "num_regs": 80,
+        "static_shared_bytes": 3664,
+        "local_bytes": 24,
+        "dynamic_shared_bytes": 4721,
+        "max_threads_per_block": 128
+      },
+      "mask_build": null,
+      "identical_routed_seed_ids": true
+    },
+    {
+      "pair": 2,
+      "variant": "baseline",
+      "profiled": false,
+      "mask_mode": 0,
+      "mask_layout": "row",
+      "output_dir": "/data1/ali/navix-bridge-compaction_20261210/mixed_attribute_cap32/pair_2_baseline",
+      "correctness": [
+        {
+          "recall_at_10_pct": 88.365,
+          "recall_by_family": {
+            "one_tag": {
+              "queries": 5000,
+              "recall_at_10_pct": 96.734
+            },
+            "two_tag_and": {
+              "queries": 5000,
+              "recall_at_10_pct": 79.996
+            }
+          },
+          "filter_violations": 0,
+          "filter_checked_ids": 100000,
+          "duplicate_ids": 0,
+          "short_result_queries": 0,
+          "empty_result_queries": 0
+        },
+        {
+          "recall_at_10_pct": 88.372,
+          "recall_by_family": {
+            "one_tag": {
+              "queries": 5000,
+              "recall_at_10_pct": 96.732
+            },
+            "two_tag_and": {
+              "queries": 5000,
+              "recall_at_10_pct": 80.012
+            }
+          },
+          "filter_violations": 0,
+          "filter_checked_ids": 100000,
+          "duplicate_ids": 0,
+          "short_result_queries": 0,
+          "empty_result_queries": 0
+        },
+        {
+          "recall_at_10_pct": 88.354,
+          "recall_by_family": {
+            "one_tag": {
+              "queries": 5000,
+              "recall_at_10_pct": 96.704
+            },
+            "two_tag_and": {
+              "queries": 5000,
+              "recall_at_10_pct": 80.004
+            }
+          },
+          "filter_violations": 0,
+          "filter_checked_ids": 100000,
+          "duplicate_ids": 0,
+          "short_result_queries": 0,
+          "empty_result_queries": 0
+        },
+        {
+          "recall_at_10_pct": 88.378,
+          "recall_by_family": {
+            "one_tag": {
+              "queries": 5000,
+              "recall_at_10_pct": 96.752
+            },
+            "two_tag_and": {
+              "queries": 5000,
+              "recall_at_10_pct": 80.004
+            }
+          },
+          "filter_violations": 0,
+          "filter_checked_ids": 100000,
+          "duplicate_ids": 0,
+          "short_result_queries": 0,
+          "empty_result_queries": 0
+        },
+        {
+          "recall_at_10_pct": 88.375,
+          "recall_by_family": {
+            "one_tag": {
+              "queries": 5000,
+              "recall_at_10_pct": 96.758
+            },
+            "two_tag_and": {
+              "queries": 5000,
+              "recall_at_10_pct": 79.992
+            }
+          },
+          "filter_violations": 0,
+          "filter_checked_ids": 100000,
+          "duplicate_ids": 0,
+          "short_result_queries": 0,
+          "empty_result_queries": 0
+        }
+      ],
+      "caller_ms": [
+        17.524102,
+        17.41636,
+        17.408548,
+        17.408655,
+        17.388266
+      ],
+      "resident_ms": [
+        17.1389446,
+        17.0320969,
+        17.0218563,
+        17.0261765,
+        16.9999352
+      ],
+      "caller_qps": 574426.916,
+      "resident_qps": 587330.927,
+      "resident_index_payload_bytes": 646382100,
+      "extra_guidance_index_bytes": 132100,
+      "setup_timings_ms": {
+        "load_host_ms": 476.344979,
+        "setup_index_ms": 114.097571,
+        "extra_guidance_index_bytes": 132100
+      },
+      "kernel_resources": {
+        "active_ctas_per_sm": 6,
+        "num_regs": 78,
+        "static_shared_bytes": 3088,
+        "local_bytes": 8,
+        "dynamic_shared_bytes": 4721,
+        "max_threads_per_block": 128
+      },
+      "mask_build": null,
+      "identical_routed_seed_ids": true
+    }
+  ],
+  "profiles": [
+    {
+      "pair": 0,
+      "variant": "baseline",
+      "profiled": true,
+      "mask_mode": 0,
+      "mask_layout": "row",
+      "output_dir": "/data1/ali/navix-bridge-compaction_20261210/mixed_attribute_cap32/profile_baseline",
+      "correctness": [
+        {
+          "recall_at_10_pct": 88.366,
+          "recall_by_family": {
+            "one_tag": {
+              "queries": 5000,
+              "recall_at_10_pct": 96.732
+            },
+            "two_tag_and": {
+              "queries": 5000,
+              "recall_at_10_pct": 80.0
+            }
+          },
+          "filter_violations": 0,
+          "filter_checked_ids": 100000,
+          "duplicate_ids": 0,
+          "short_result_queries": 0,
+          "empty_result_queries": 0
+        }
+      ],
+      "caller_ms": [
+        108.156031
+      ],
+      "resident_ms": [
+        107.764061
+      ],
+      "caller_qps": 92459.0141,
+      "resident_qps": 92795.3152,
+      "resident_index_payload_bytes": 646382100,
+      "extra_guidance_index_bytes": 132100,
+      "setup_timings_ms": {
+        "load_host_ms": 546.778479,
+        "setup_index_ms": 120.909726,
+        "extra_guidance_index_bytes": 132100
+      },
+      "kernel_resources": {
+        "active_ctas_per_sm": 6,
+        "num_regs": 80,
+        "static_shared_bytes": 3088,
+        "local_bytes": 8,
+        "dynamic_shared_bytes": 4721,
+        "max_threads_per_block": 128
+      },
+      "mask_build": null,
+      "identical_routed_seed_ids": true,
+      "counters": {
+        "init": 282014484,
+        "seed_1st_dist": 313741349,
+        "stage_bc_1hop": 1514284416,
+        "stage_d_2hop": 27594648106,
+        "stage_e_dist": 1693920757,
+        "topk_sort": 364143712,
+        "pickup_parents": 205907822,
+        "post_filter_write": 19799792,
+        "total_iters": 167136,
+        "total_queries": 10000,
+        "total_candidates": 4633169,
+        "total_bridges": 17576575,
+        "bridge_rows_requested": 17576575,
+        "bridge_rows_loaded": 16466176,
+        "bridge_rows_avoided": 0,
+        "bridge_adjacency_entries_loaded": 526917632,
+        "bridge_graph_bytes_loaded": 2107670528,
+        "local_tiles_considered": 0,
+        "local_regions_claimed": 0,
+        "local_unique_regions": 0,
+        "local_state_overflows": 0,
+        "local_tiles_opened": 0,
+        "local_rows_exact_tested": 0,
+        "local_candidates_emitted": 0,
+        "local_directory_bytes": 0,
+        "feature_cache_groups_tested": 0,
+        "feature_cache_groups_passed": 0,
+        "feature_cache_candidate_ids_loaded": 0,
+        "feature_cache_exact_matches": 0,
+        "bridge_mask_rows_tested": 0,
+        "bridge_mask_rows_rejected": 0,
+        "bridge_mask_words_loaded": 0,
+        "bridge_rows_consumed": 16361857,
+        "bridge_consumed_with_adjacency": 16361857
+      }
+    },
+    {
+      "pair": 0,
+      "variant": "control_disabled",
+      "profiled": true,
+      "mask_mode": 0,
+      "mask_layout": "attribute",
+      "output_dir": "/data1/ali/navix-bridge-compaction_20261210/mixed_attribute_cap32/profile_control_disabled",
+      "correctness": [
+        {
+          "recall_at_10_pct": 88.372,
+          "recall_by_family": {
+            "one_tag": {
+              "queries": 5000,
+              "recall_at_10_pct": 96.736
+            },
+            "two_tag_and": {
+              "queries": 5000,
+              "recall_at_10_pct": 80.008
+            }
+          },
+          "filter_violations": 0,
+          "filter_checked_ids": 100000,
+          "duplicate_ids": 0,
+          "short_result_queries": 0,
+          "empty_result_queries": 0
+        }
+      ],
+      "caller_ms": [
+        117.687939
+      ],
+      "resident_ms": [
+        117.295677
+      ],
+      "caller_qps": 84970.4743,
+      "resident_qps": 85254.6338,
+      "resident_index_payload_bytes": 646382100,
+      "extra_guidance_index_bytes": 132100,
+      "setup_timings_ms": {
+        "load_host_ms": 563.281392,
+        "setup_index_ms": 133.956741,
+        "extra_guidance_index_bytes": 132100
+      },
+      "kernel_resources": {
+        "active_ctas_per_sm": 6,
+        "num_regs": 80,
+        "static_shared_bytes": 3664,
+        "local_bytes": 32,
+        "dynamic_shared_bytes": 4721,
+        "max_threads_per_block": 128
+      },
+      "mask_build": null,
+      "identical_routed_seed_ids": true,
+      "counters": {
+        "init": 296662044,
+        "seed_1st_dist": 316845115,
+        "stage_bc_1hop": 1782371157,
+        "stage_d_2hop": 27075179507,
+        "stage_e_dist": 1647167205,
+        "topk_sort": 682138810,
+        "pickup_parents": 206402877,
+        "post_filter_write": 18872691,
+        "total_iters": 167167,
+        "total_queries": 10000,
+        "total_candidates": 4635731,
+        "total_bridges": 17578943,
+        "bridge_rows_requested": 17578943,
+        "bridge_rows_loaded": 16465580,
+        "bridge_rows_avoided": 0,
+        "bridge_adjacency_entries_loaded": 526898560,
+        "bridge_graph_bytes_loaded": 2107594240,
+        "local_tiles_considered": 0,
+        "local_regions_claimed": 0,
+        "local_unique_regions": 0,
+        "local_state_overflows": 0,
+        "local_tiles_opened": 0,
+        "local_rows_exact_tested": 0,
+        "local_candidates_emitted": 0,
+        "local_directory_bytes": 0,
+        "feature_cache_groups_tested": 0,
+        "feature_cache_groups_passed": 0,
+        "feature_cache_candidate_ids_loaded": 0,
+        "feature_cache_exact_matches": 0,
+        "bridge_mask_rows_tested": 0,
+        "bridge_mask_rows_rejected": 0,
+        "bridge_mask_words_loaded": 0,
+        "bridge_return_only_rejected": 0,
+        "bridge_rows_consumed": 16361063,
+        "bridge_consumed_with_adjacency": 16361063,
+        "bridge_queue_rows_removed": 0,
+        "bridge_queue_compaction_cycles": 0
+      }
+    },
+    {
+      "pair": 0,
+      "variant": "return_rows",
+      "profiled": true,
+      "mask_mode": 0,
+      "mask_layout": "attribute",
+      "output_dir": "/data1/ali/navix-bridge-compaction_20261210/mixed_attribute_cap32/profile_return_rows",
+      "correctness": [
+        {
+          "recall_at_10_pct": 88.38,
+          "recall_by_family": {
+            "one_tag": {
+              "queries": 5000,
+              "recall_at_10_pct": 96.76
+            },
+            "two_tag_and": {
+              "queries": 5000,
+              "recall_at_10_pct": 80.0
+            }
+          },
+          "filter_violations": 0,
+          "filter_checked_ids": 100000,
+          "duplicate_ids": 0,
+          "short_result_queries": 0,
+          "empty_result_queries": 0
+        }
+      ],
+      "caller_ms": [
+        114.288102
+      ],
+      "resident_ms": [
+        113.896576
+      ],
+      "caller_qps": 87498.1719,
+      "resident_qps": 87798.952,
+      "resident_index_payload_bytes": 882382300,
+      "extra_guidance_index_bytes": 236132300,
+      "setup_timings_ms": {
+        "load_host_ms": 486.530688,
+        "setup_index_ms": 1904.040822,
+        "extra_guidance_index_bytes": 236132300
+      },
+      "kernel_resources": {
+        "active_ctas_per_sm": 6,
+        "num_regs": 80,
+        "static_shared_bytes": 3536,
+        "local_bytes": 32,
+        "dynamic_shared_bytes": 4721,
+        "max_threads_per_block": 128
+      },
+      "mask_build": {
+        "slots": 50,
+        "bytes": 200000200,
+        "build_ms": 1752.2
+      },
+      "identical_routed_seed_ids": true,
+      "counters": {
+        "init": 463552288,
+        "seed_1st_dist": 402637767,
+        "stage_bc_1hop": 3214321827,
+        "stage_d_2hop": 31788105253,
+        "stage_e_dist": 1964847080,
+        "topk_sort": 806238156,
+        "pickup_parents": 233140298,
+        "post_filter_write": 25398239,
+        "total_iters": 167129,
+        "total_queries": 10000,
+        "total_candidates": 4631709,
+        "total_bridges": 17575536,
+        "bridge_rows_requested": 17575536,
+        "bridge_rows_loaded": 5222975,
+        "bridge_rows_avoided": 0,
+        "bridge_adjacency_entries_loaded": 167135200,
+        "bridge_graph_bytes_loaded": 668540800,
+        "local_tiles_considered": 0,
+        "local_regions_claimed": 0,
+        "local_unique_regions": 0,
+        "local_state_overflows": 0,
+        "local_tiles_opened": 0,
+        "local_rows_exact_tested": 0,
+        "local_candidates_emitted": 0,
+        "local_directory_bytes": 0,
+        "feature_cache_groups_tested": 0,
+        "feature_cache_groups_passed": 0,
+        "feature_cache_candidate_ids_loaded": 0,
+        "feature_cache_exact_matches": 0,
+        "bridge_mask_rows_tested": 16471550,
+        "bridge_mask_rows_rejected": 11248575,
+        "bridge_mask_words_loaded": 24948407,
+        "bridge_return_only_rejected": 9881011,
+        "bridge_rows_consumed": 16367603,
+        "bridge_consumed_with_adjacency": 5130604
+      }
+    },
+    {
+      "pair": 0,
+      "variant": "compact_rows",
+      "profiled": true,
+      "mask_mode": 0,
+      "mask_layout": "attribute",
+      "output_dir": "/data1/ali/navix-bridge-compaction_20261210/mixed_attribute_cap32/profile_compact_rows",
+      "correctness": [
+        {
+          "recall_at_10_pct": 88.384,
+          "recall_by_family": {
+            "one_tag": {
+              "queries": 5000,
+              "recall_at_10_pct": 96.764
+            },
+            "two_tag_and": {
+              "queries": 5000,
+              "recall_at_10_pct": 80.004
+            }
+          },
+          "filter_violations": 0,
+          "filter_checked_ids": 100000,
+          "duplicate_ids": 0,
+          "short_result_queries": 0,
+          "empty_result_queries": 0
+        }
+      ],
+      "caller_ms": [
+        81.79013
+      ],
+      "resident_ms": [
+        81.404129
+      ],
+      "caller_qps": 122264.141,
+      "resident_qps": 122843.892,
+      "resident_index_payload_bytes": 882382300,
+      "extra_guidance_index_bytes": 236132300,
+      "setup_timings_ms": {
+        "load_host_ms": 559.30435,
+        "setup_index_ms": 2028.391908,
+        "extra_guidance_index_bytes": 236132300
+      },
+      "kernel_resources": {
+        "active_ctas_per_sm": 6,
+        "num_regs": 80,
+        "static_shared_bytes": 3664,
+        "local_bytes": 32,
+        "dynamic_shared_bytes": 4721,
+        "max_threads_per_block": 128
+      },
+      "mask_build": {
+        "slots": 50,
+        "bytes": 200000200,
+        "build_ms": 1891.93
+      },
+      "identical_routed_seed_ids": true,
+      "counters": {
+        "init": 190221025,
+        "seed_1st_dist": 210214442,
+        "stage_bc_1hop": 1660348198,
+        "stage_d_2hop": 8463750572,
+        "stage_e_dist": 1176461582,
+        "topk_sort": 559834302,
+        "pickup_parents": 178860345,
+        "post_filter_write": 12521371,
+        "total_iters": 167155,
+        "total_queries": 10000,
+        "total_candidates": 4637771,
+        "total_bridges": 6240300,
+        "bridge_rows_requested": 17577661,
+        "bridge_rows_loaded": 5234875,
+        "bridge_rows_avoided": 0,
+        "bridge_adjacency_entries_loaded": 167516000,
+        "bridge_graph_bytes_loaded": 670064000,
+        "local_tiles_considered": 0,
+        "local_regions_claimed": 0,
+        "local_unique_regions": 0,
+        "local_state_overflows": 0,
+        "local_tiles_opened": 0,
+        "local_rows_exact_tested": 0,
+        "local_candidates_emitted": 0,
+        "local_directory_bytes": 0,
+        "feature_cache_groups_tested": 0,
+        "feature_cache_groups_passed": 0,
+        "feature_cache_candidate_ids_loaded": 0,
+        "feature_cache_exact_matches": 0,
+        "bridge_mask_rows_tested": 17577661,
+        "bridge_mask_rows_rejected": 11337361,
+        "bridge_mask_words_loaded": 26101008,
+        "bridge_return_only_rejected": 9957882,
+        "bridge_rows_consumed": 5132350,
+        "bridge_consumed_with_adjacency": 5132350,
+        "bridge_queue_rows_removed": 11337361,
+        "bridge_queue_compaction_cycles": 948583805
+      }
+    }
+  ],
+  "elapsed_seconds": 153.6281187570421,
+  "aggregate": {
+    "baseline": {
+      "timed_repetitions": 10,
+      "caller_qps": 574299.8244221861,
+      "resident_qps": 587228.8288107994,
+      "caller_ms_median": 17.4125075,
+      "caller_ms_min": 17.385078,
+      "caller_ms_max": 17.629858,
+      "caller_ms_std": 0.07599039389528087,
+      "mixed_recall_pct": 88.3659,
+      "family_recall_pct": {
+        "one_tag": 96.7298,
+        "two_tag_and": 80.002
+      },
+      "filter_violations": 0,
+      "duplicate_ids": 0,
+      "short_result_queries": 0,
+      "empty_result_queries": 0,
+      "resident_index_payload_bytes": 646382100,
+      "mask_build": null,
+      "kernel_resources": {
+        "active_ctas_per_sm": 6,
+        "num_regs": 78,
+        "static_shared_bytes": 3088,
+        "local_bytes": 8,
+        "dynamic_shared_bytes": 4721,
+        "max_threads_per_block": 128
+      },
+      "profile_per_query": {
+        "init": 28201.4484,
+        "seed_1st_dist": 31374.1349,
+        "stage_bc_1hop": 151428.4416,
+        "stage_d_2hop": 2759464.8106,
+        "stage_e_dist": 169392.0757,
+        "topk_sort": 36414.3712,
+        "pickup_parents": 20590.7822,
+        "post_filter_write": 1979.9792,
+        "total_iters": 16.7136,
+        "total_queries": 1.0,
+        "total_candidates": 463.3169,
+        "total_bridges": 1757.6575,
+        "bridge_rows_requested": 1757.6575,
+        "bridge_rows_loaded": 1646.6176,
+        "bridge_rows_avoided": 0.0,
+        "bridge_adjacency_entries_loaded": 52691.7632,
+        "bridge_graph_bytes_loaded": 210767.0528,
+        "local_tiles_considered": 0.0,
+        "local_regions_claimed": 0.0,
+        "local_unique_regions": 0.0,
+        "local_state_overflows": 0.0,
+        "local_tiles_opened": 0.0,
+        "local_rows_exact_tested": 0.0,
+        "local_candidates_emitted": 0.0,
+        "local_directory_bytes": 0.0,
+        "feature_cache_groups_tested": 0.0,
+        "feature_cache_groups_passed": 0.0,
+        "feature_cache_candidate_ids_loaded": 0.0,
+        "feature_cache_exact_matches": 0.0,
+        "bridge_mask_rows_tested": 0.0,
+        "bridge_mask_rows_rejected": 0.0,
+        "bridge_mask_words_loaded": 0.0,
+        "bridge_rows_consumed": 1636.1857,
+        "bridge_consumed_with_adjacency": 1636.1857
+      }
+    },
+    "control_disabled": {
+      "timed_repetitions": 10,
+      "caller_qps": 570427.4712165863,
+      "resident_qps": 583200.8182004215,
+      "caller_ms_median": 17.5307125,
+      "caller_ms_min": 17.3133,
+      "caller_ms_max": 17.755564,
+      "caller_ms_std": 0.10850943549184991,
+      "mixed_recall_pct": 88.37,
+      "family_recall_pct": {
+        "one_tag": 96.7358,
+        "two_tag_and": 80.0042
+      },
+      "filter_violations": 0,
+      "duplicate_ids": 0,
+      "short_result_queries": 0,
+      "empty_result_queries": 0,
+      "resident_index_payload_bytes": 646382100,
+      "mask_build": null,
+      "kernel_resources": {
+        "active_ctas_per_sm": 6,
+        "num_regs": 80,
+        "static_shared_bytes": 3664,
+        "local_bytes": 24,
+        "dynamic_shared_bytes": 4721,
+        "max_threads_per_block": 128
+      },
+      "profile_per_query": {
+        "init": 29666.2044,
+        "seed_1st_dist": 31684.5115,
+        "stage_bc_1hop": 178237.1157,
+        "stage_d_2hop": 2707517.9507,
+        "stage_e_dist": 164716.7205,
+        "topk_sort": 68213.881,
+        "pickup_parents": 20640.2877,
+        "post_filter_write": 1887.2691,
+        "total_iters": 16.7167,
+        "total_queries": 1.0,
+        "total_candidates": 463.5731,
+        "total_bridges": 1757.8943,
+        "bridge_rows_requested": 1757.8943,
+        "bridge_rows_loaded": 1646.558,
+        "bridge_rows_avoided": 0.0,
+        "bridge_adjacency_entries_loaded": 52689.856,
+        "bridge_graph_bytes_loaded": 210759.424,
+        "local_tiles_considered": 0.0,
+        "local_regions_claimed": 0.0,
+        "local_unique_regions": 0.0,
+        "local_state_overflows": 0.0,
+        "local_tiles_opened": 0.0,
+        "local_rows_exact_tested": 0.0,
+        "local_candidates_emitted": 0.0,
+        "local_directory_bytes": 0.0,
+        "feature_cache_groups_tested": 0.0,
+        "feature_cache_groups_passed": 0.0,
+        "feature_cache_candidate_ids_loaded": 0.0,
+        "feature_cache_exact_matches": 0.0,
+        "bridge_mask_rows_tested": 0.0,
+        "bridge_mask_rows_rejected": 0.0,
+        "bridge_mask_words_loaded": 0.0,
+        "bridge_return_only_rejected": 0.0,
+        "bridge_rows_consumed": 1636.1063,
+        "bridge_consumed_with_adjacency": 1636.1063,
+        "bridge_queue_rows_removed": 0.0,
+        "bridge_queue_compaction_cycles": 0.0
+      }
+    },
+    "return_rows": {
+      "timed_repetitions": 10,
+      "caller_qps": 578631.9941889145,
+      "resident_qps": 591811.2019054048,
+      "caller_ms_median": 17.2821415,
+      "caller_ms_min": 17.249964,
+      "caller_ms_max": 17.35476,
+      "caller_ms_std": 0.03168624442893157,
+      "mixed_recall_pct": 88.3853,
+      "family_recall_pct": {
+        "one_tag": 96.7636,
+        "two_tag_and": 80.00699999999999
+      },
+      "filter_violations": 0,
+      "duplicate_ids": 0,
+      "short_result_queries": 0,
+      "empty_result_queries": 0,
+      "resident_index_payload_bytes": 882382300,
+      "mask_build": {
+        "slots": 50,
+        "bytes": 200000200,
+        "build_ms": 1817.07
+      },
+      "kernel_resources": {
+        "active_ctas_per_sm": 6,
+        "num_regs": 80,
+        "static_shared_bytes": 3536,
+        "local_bytes": 16,
+        "dynamic_shared_bytes": 4721,
+        "max_threads_per_block": 128
+      },
+      "profile_per_query": {
+        "init": 46355.2288,
+        "seed_1st_dist": 40263.7767,
+        "stage_bc_1hop": 321432.1827,
+        "stage_d_2hop": 3178810.5253,
+        "stage_e_dist": 196484.708,
+        "topk_sort": 80623.8156,
+        "pickup_parents": 23314.0298,
+        "post_filter_write": 2539.8239,
+        "total_iters": 16.7129,
+        "total_queries": 1.0,
+        "total_candidates": 463.1709,
+        "total_bridges": 1757.5536,
+        "bridge_rows_requested": 1757.5536,
+        "bridge_rows_loaded": 522.2975,
+        "bridge_rows_avoided": 0.0,
+        "bridge_adjacency_entries_loaded": 16713.52,
+        "bridge_graph_bytes_loaded": 66854.08,
+        "local_tiles_considered": 0.0,
+        "local_regions_claimed": 0.0,
+        "local_unique_regions": 0.0,
+        "local_state_overflows": 0.0,
+        "local_tiles_opened": 0.0,
+        "local_rows_exact_tested": 0.0,
+        "local_candidates_emitted": 0.0,
+        "local_directory_bytes": 0.0,
+        "feature_cache_groups_tested": 0.0,
+        "feature_cache_groups_passed": 0.0,
+        "feature_cache_candidate_ids_loaded": 0.0,
+        "feature_cache_exact_matches": 0.0,
+        "bridge_mask_rows_tested": 1647.155,
+        "bridge_mask_rows_rejected": 1124.8575,
+        "bridge_mask_words_loaded": 2494.8407,
+        "bridge_return_only_rejected": 988.1011,
+        "bridge_rows_consumed": 1636.7603,
+        "bridge_consumed_with_adjacency": 513.0604
+      }
+    },
+    "compact_rows": {
+      "timed_repetitions": 10,
+      "caller_qps": 860768.5001423066,
+      "resident_qps": 890083.9195151585,
+      "caller_ms_median": 11.6175255,
+      "caller_ms_min": 11.594079,
+      "caller_ms_max": 11.631814,
+      "caller_ms_std": 0.01091929994093041,
+      "mixed_recall_pct": 88.38,
+      "family_recall_pct": {
+        "one_tag": 96.7538,
+        "two_tag_and": 80.0062
+      },
+      "filter_violations": 0,
+      "duplicate_ids": 0,
+      "short_result_queries": 0,
+      "empty_result_queries": 0,
+      "resident_index_payload_bytes": 882382300,
+      "mask_build": {
+        "slots": 50,
+        "bytes": 200000200,
+        "build_ms": 1995.11
+      },
+      "kernel_resources": {
+        "active_ctas_per_sm": 6,
+        "num_regs": 80,
+        "static_shared_bytes": 3664,
+        "local_bytes": 24,
+        "dynamic_shared_bytes": 4721,
+        "max_threads_per_block": 128
+      },
+      "profile_per_query": {
+        "init": 19022.1025,
+        "seed_1st_dist": 21021.4442,
+        "stage_bc_1hop": 166034.8198,
+        "stage_d_2hop": 846375.0572,
+        "stage_e_dist": 117646.1582,
+        "topk_sort": 55983.4302,
+        "pickup_parents": 17886.0345,
+        "post_filter_write": 1252.1371,
+        "total_iters": 16.7155,
+        "total_queries": 1.0,
+        "total_candidates": 463.7771,
+        "total_bridges": 624.03,
+        "bridge_rows_requested": 1757.7661,
+        "bridge_rows_loaded": 523.4875,
+        "bridge_rows_avoided": 0.0,
+        "bridge_adjacency_entries_loaded": 16751.6,
+        "bridge_graph_bytes_loaded": 67006.4,
+        "local_tiles_considered": 0.0,
+        "local_regions_claimed": 0.0,
+        "local_unique_regions": 0.0,
+        "local_state_overflows": 0.0,
+        "local_tiles_opened": 0.0,
+        "local_rows_exact_tested": 0.0,
+        "local_candidates_emitted": 0.0,
+        "local_directory_bytes": 0.0,
+        "feature_cache_groups_tested": 0.0,
+        "feature_cache_groups_passed": 0.0,
+        "feature_cache_candidate_ids_loaded": 0.0,
+        "feature_cache_exact_matches": 0.0,
+        "bridge_mask_rows_tested": 1757.7661,
+        "bridge_mask_rows_rejected": 1133.7361,
+        "bridge_mask_words_loaded": 2610.1008,
+        "bridge_return_only_rejected": 995.7882,
+        "bridge_rows_consumed": 513.235,
+        "bridge_consumed_with_adjacency": 513.235,
+        "bridge_queue_rows_removed": 1133.7361,
+        "bridge_queue_compaction_cycles": 94858.3805
+      }
+    }
+  },
+  "sha256": {
+    "/data1/ali/navix-bridge-return_20261210/original_search_b_corrected": "e3a6b537d2de190ffc6c64a49c4d71d1b49322ff47df152a173d9c621fc46a34",
+    "/data1/ali/navix-bridge-compaction_20261210/build/search_b_compact": "76a322b831d81da681023e272290ef0186e2f962e97db2c2ce2d6c0f813cc8cd",
+    "/data1/ali/navix-bridge-compaction_20261210/mixed_command.json": "979983486407597b9e2bf6a8b0458f6b354de3eb43f958484de36229a38ff32d",
+    "/data1/ali/navix-generic-version-retest_20261207/matched_mixed_generic/dataset/base.fbin": "5018044efb0626f87d6ec32c2d8cd708ecf9c69e44fb6502f8d574d9257e9938",
+    "/data1/ali/navix-generic-version-retest_20261207/matched_mixed_generic/dataset/base.spmat": "413a50a24e11637c37365da43f30b6370f617222f8f996599d64e8b619f8d380",
+    "/data1/ali/navix-generic-version-retest_20261207/matched_mixed_generic/dataset/query.fbin": "9b0082b67d0ac55b4c7d42216560344567ad87ce3e75a9d5214a0762f1c15d65",
+    "/data1/ali/navix-generic-version-retest_20261207/centroid_ordered_base/cagra_index.bin": "df790cd9a160f2e03ef64d0fe1890bd4d81018da78a7eefdae11a34b24d36189",
+    "/data1/ali/navix-feature-group-study_20261207/baseline/truth_reordered.i64": "a97b629fc0dfe8c4da3ca36ad8f0b14eee77d3ff1d7553571eabebdef1634ef6",
+    "/data1/ali/navix-generic-version-retest_20261207/matched_mixed_generic/query.dnf": "ed4d6a3ba1af0074f4c40203868d764d10dc3af7ec449100588b1403b6980e1a",
+    "/data1/ali/navix-leaf-scan-experiments/artifacts/centroids.f32": "c32f425fcc27c1cb612e269d3fd5bda06bdb542d7ff5bd49ba1472c936763d38",
+    "/data1/ali/navix-generic-version-retest_20261207/centroid_ordered_base/cluster_offsets.u32": "5359d700f378fe767f9ff583f6c35bf133bdc4343f090fcf21c4e0f69e5ddd6b",
+    "/data1/ali/navix-bridge-return_20261210/build/search_b_return": "298ba4be532da20ea13314284516b5e9f3d6711cd877b673d337eb507f71ea87",
+    "/home/ali/GPU-Graph-FilteredSearch/kernel/bridge_queue_compaction.cuh": "a8c152c88d1eff360be04c7e4f9b8b3cc6c701dbdcde794dc9919c877b40464c",
+    "/home/ali/GPU-Graph-FilteredSearch/CMakeLists.txt": "146eddb9310d8ef0518d0379861a7c3596e8ade292eda5e715cae5790a51fdec",
+    "/home/ali/GPU-Graph-FilteredSearch/kernel/bridge_position_masks.cuh": "ec9cbb539a0100b523befb2884a165f955c45c0dc25fa2f2b783d37ec1f24401",
+    "/home/ali/GPU-Graph-FilteredSearch/kernel/build_bridge_position_masks.hpp": "6bfc3f961846bb4405a974482663c14c7962a7f73c179acb3f252f394207a9b6",
+    "/home/ali/GPU-Graph-FilteredSearch/kernel/device_common_jit.cuh": "c573f344e19c810660d980858c2532aa7261712f403d587b64b3773257dff9c6",
+    "/home/ali/GPU-Graph-FilteredSearch/kernel/search_single_cta_jit.cuh": "237fa46b3f567adc5283ab625e35b3e27633ddde1b361c66159587caab8a2df8",
+    "/home/ali/GPU-Graph-FilteredSearch/kernel/host_runtime_utils.hpp": "b4e0687b3c3559fb4cdcd55397ce98044b093c8ba2cff6a24ac25e10d4da05f3",
+    "/home/ali/GPU-Graph-FilteredSearch/kernel/stage_profiler.cuh": "00b535d82d88466904e49ee97431df7c4254a51621dd5aad2bcce2e774aaa3a9",
+    "/home/ali/GPU-Graph-FilteredSearch/kernel/driver_b.cu": "1e6ef201a8640308ca5c34fe0425e0bb5e0c3ced36724f89ad47d50b62ee0ecd",
+    "/home/ali/GPU-Graph-FilteredSearch/kernel/bridge_empty_rows.cuh": "3c07be2eb4b9764657f023068176e7b687fa36efde2da4faa251008c9e7ae343",
+    "/home/ali/GPU-Graph-FilteredSearch/kernel/build_bridge_empty_rows.hpp": "896e65a3d3c8ed63580644b26caa342f6f9b12e16e1371156003f8385d429df4",
+    "/home/ali/GPU-Graph-FilteredSearch/scripts/35_benchmark_bridge_position_masks.py": "950e4a168df67d4d4a44b14d2fd3d59693bef0caccb4d5ce9ff9d9516d2c8eaa"
+  }
+}

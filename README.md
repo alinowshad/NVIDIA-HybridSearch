@@ -1,22 +1,34 @@
-# NaviX established generic-predicate baseline
+# NVIDIA HybridSearch
 
-This release freezes the generic-predicate source snapshot used for the established full-batch result. The serving sources and CMake configuration are byte-identical to the supplied source archive identified by `d08c39f87d332c978df53c29a8ae3a0f6ec7a139`. Portable preparation, execution, validation, and documentation were added around those sources. `SOURCE_PROVENANCE.json` records every kernel hash.
+GPU filtered approximate nearest-neighbor search with conservative bridge-row pruning and parallel stable queue compaction.
 
-## Established measurement
+The root directory contains the tested compaction implementation. `baseline/` contains the complete source of the previously published generic-predicate baseline at commit `db95cac6f57915466c339e26557738d8c8362680`. Both implementations operate on the same degree-32 graph, vector order, metadata and input query order. Each query has its own traversal state.
 
-| Workload | Caller QPS | Caller batch | Resident QPS | Mixed Recall@10 | One tag | Two-tag AND | Filter violations |
+## Measured full-workload results
+
+These measurements use all 1,000,000 SIFT vectors, all 10,000 original-order queries and an RTX A6000. The batch contains 5,000 one-tag and 5,000 two-tag AND queries. The experimental rows use ten timed repetitions, with two warmups per launch and reversed variant order on the second sweep. Caller times are medians. Recall values are means across repetitions.
+
+| Configuration | Caller QPS | Caller batch ms | Resident QPS | One-tag Recall@10 | Two-tag Recall@10 | Bridge adjacency loads/query | Additional index bytes |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| SIFT1M, original-order 10,000-query mixed batch | 615,292 | 16.252452 ms | 630,180 | 88.394% | 96.772% | 80.016% | 0 |
+| Established historical baseline | 615,292 | 16.252 | 630,180 | 96.772% | 80.016% | — | 0 |
+| Fresh frozen unrestricted control | 574,116 | 17.418 | 587,113 | 96.7602% | 80.0090% | 1,646.57 | 0 |
+| New binary, pruning disabled | 570,499 | 17.529 | 583,431 | 96.7446% | 80.0050% | 1,646.36 | 0 |
+| Previous serial row pruning | 579,405 | 17.259 | 592,584 | 96.7612% | 80.0032% | 522.56 | 236,000,200 |
+| Parallel stable compaction | **861,731** | **11.605** | **891,090** | **96.7720%** | **80.0008%** | **523.55** | **236,000,200** |
 
-The batch contains 5,000 one-tag and 5,000 two-tag AND queries over one million 128-dimensional vectors. The measurement used an RTX A6000, two warmups, and five timed repetitions. `results/established_baseline.json` contains the original raw times. These are historical measurements. Fresh validation results are supplied separately in `results/release_validation.json`.
+Compaction saved 5.814 ms against the fresh baseline and increased measured caller throughput by 50.10%. The two-tag mean falls 0.0152 percentage points below the required 80.016% recall floor. The batch exceeds the 10.00-ms target by 1.605 ms. The experimental result therefore falls short of the combined target. All 200 timed full batches across mixed and numerical controls had zero filter violations and zero duplicate IDs.
 
-Exact reproduction requires the same vectors, vector attributes, predicates, graph, centroids, and ground truth. The source archive contains code and small result records. Dataset and index artifacts are supplied separately by the experiment owner. Regenerating categorical labels or constructing a new graph defines a new experiment.
+Full-kernel atomic scheduling produces run-to-run result variation. Fixed-input GPU tests verify stable compaction and the conservative pruning rules. Recorded baseline-versus-baseline output comparisons quantify the full-search variation. The experimental release preserves the baseline for controlled comparisons. Raw timings, per-family recall, profiles and limitations accompany the report. [Experiment history](EXPERIMENTS_README.md) · [Combined measurements](results/bridge_compaction/final_comparison.json) · [All 200 observations](results/bridge_compaction/final_raw_repetitions.csv)
 
-## Requirements and build
+### Timing boundary
 
-Use Linux, an NVIDIA CUDA GPU, CUDA Toolkit 12.x with cuBLAS, CMake 3.20 or newer, a CUDA-supported C++17 compiler, Python 3.10 or newer, and NumPy. The release was tested with CUDA 12.9, GCC 13, Python 3.14, NumPy, and an RTX A6000. The supplied compatibility headers support standalone compilation.
+Caller-visible timing covers the native precompiled-descriptor API, including query H2D transfer, seed routing, search, result D2H transfer and synchronization. Predicate parsing/compilation and application-ID restoration occur outside that interval. The wrapper reports application-ID restoration separately. Index construction and metadata upload are offline setup costs. Resident timing covers the GPU-resident routing/search pipeline. Instrumented profiling runs provide work counters separately from throughput runs.
 
-From the extracted release directory, run
+## Build
+
+Use Linux, CUDA Toolkit 12.x with cuBLAS, a CUDA-supported C++17 compiler, CMake 3.20 or newer, Python 3.10–3.14, NumPy and pytest. This snapshot was tested with CUDA 12.9, GCC 13 and compute capability 8.6. Python research scripts use an import API deprecated in Python 3.15.
+
+From the repository root, run
 
 ```bash
 python3 -m venv .venv
@@ -26,16 +38,15 @@ export CUDACXX=/usr/local/cuda/bin/nvcc
 export CUDAHOSTCXX=/usr/bin/g++
 export LD_LIBRARY_PATH=/usr/local/cuda/lib64:${LD_LIBRARY_PATH:-}
 CUDA_ARCH=86 BUILD_JOBS=4 bash build.sh build
-python -m unittest discover -s scripts -p 'test*.py'
+cmake -S baseline -B baseline/build -DCMAKE_BUILD_TYPE=Release -DCMAKE_CUDA_ARCHITECTURES=86
+cmake --build baseline/build --target search_b_corrected search_b_profile -j 4
 ```
 
-Set `CUDACXX` and the library path to the CUDA installation on the target machine. For an environment-packaged CUDA toolkit, the libraries may be in `lib` and `targets/x86_64-linux/lib`. CUDA architecture 86 matches the RTX A6000. Choose the appropriate architecture when building for another GPU.
+Set the compiler and library paths for the installed CUDA toolkit. Environment-packaged CUDA libraries may live under `lib` and `targets/x86_64-linux/lib`. Use the target GPU's architecture when compiling for another device. The root build includes the compaction, serial-pruning, disabled-control, profiling, correctness and graph-construction targets.
 
-The build produces `build/search_b_corrected` and `build/build_cagra_index`. Additional historical targets remain available through CMake. The documented experiment runs `search_b_corrected`.
+## Supply the dataset and index
 
-## Run an already prepared baseline
-
-Create `data/prepared/baseline.json` with paths relative to that JSON file
+Place a prepared configuration at `data/prepared/baseline.json`. Paths are relative to that JSON file.
 
 ```json
 {
@@ -49,166 +60,135 @@ Create `data/prepared/baseline.json` with paths relative to that JSON file
 }
 ```
 
-The `new_to_original` mapping is optional when application IDs already equal physical IDs. Add `"numeric": "numeric.bin"` when predicates reference numerical columns.
+Add `"numeric": "numeric.bin"` when the predicates use numerical columns. The ID mapping is optional when application IDs equal physical vector IDs. A template is available under `examples/prepared.json`.
 
-Run the complete batch on the selected GPU
+Exact reproduction requires the original attributes, predicates, graph, centroids and filtered truth as well as SIFT vectors. These large input artifacts must be supplied separately. Rebuilding the graph or generating attributes creates a fresh experiment. The baseline guide describes every binary format, categorical encoding, predicate descriptor and preparation command. [Data formats and construction guide](baseline/README.md)
 
-```bash
-CUDA_VISIBLE_DEVICES=0 python scripts/run_baseline.py \
-  --config data/prepared/baseline.json \
-  --binary build/search_b_corrected \
-  --output runs/baseline-full10k
-```
-
-Use a new output directory for every run. The wrapper requires all 1,000,000 base vectors and all 10,000 queries by default. The input query order passes through directly. `--expected-base` and `--expected-queries` allow an explicitly different complete workload.
-
-The fixed serving parameters are width 4, itopk 64, iteration cap 24, 32 routed seeds, emission cap 76, 32-bit edges, and two-hop Bloom filtering disabled. The router uses the cluster-offset view. Graph traversal can reach the entire graph. The baseline operates independently for each query.
-
-The output's `native/` subdirectory contains the binary's execution artifacts. The output includes the exact executable command, native caller and resident timings for all five repetitions, final IDs, every repetition's IDs, iteration counts, a native execution manifest, and a validated `summary.json`. Validation evaluates every returned row against the DNF predicate, checks duplicate and out-of-range IDs, and reports recall by filter family. When a mapping is available, `repetitions_original_ids.u32` contains restored application IDs.
-
-Caller time follows the historical binary's complete-batch definition. It includes query and predicate transfers, routing, graph search, and result downloads within each timed call. Index loading, graph packing, input parsing, offline preparation, validation, and offline ID restoration occur outside that interval. Resident time measures the GPU-resident serving pipeline using CUDA events. The wrapper records ID-restoration time separately. Applications requiring restoration inside their API should add that cost to their own caller measurement.
-
-## Prepare the baseline from original-ID inputs
-
-Supply an original-ID vector dataset, the corresponding degree-32 graph, 256 coarse centroids, predicates, and exact filtered ground truth. Prepare the physical ordering with
+To prepare centroid-ordered storage from an existing original-ID graph and metadata, run
 
 ```bash
 python scripts/prepare_baseline.py \
   --dataset data/original \
   --index artifacts/original_cagra.bin \
   --centroids artifacts/centroids.f32 \
-  --truth artifacts/original_truth.i64 \
+  --truth data/original/truth.i64 \
   --query-dnf data/original/query.dnf \
   --output data/prepared
 ```
 
-Add `--numeric data/original/numeric.bin` for numerical columns. The script assigns each vector to its nearest centroid, orders clusters by cluster ID, and uses stable increasing squared centroid distance inside each cluster. Equal distances preserve original row order. It then permutes vectors, CSR attributes, graph rows, graph destinations, numerical columns, and truth IDs consistently. Original graph neighbor-slot order is preserved. Query order and predicate order are preserved. Both ID mappings and 257 cluster offsets are saved. Each vector has one physical copy in the prepared serving dataset.
+Add `--numeric data/original/numeric.bin` when needed. The tool remaps vectors, graph rows, edge destinations, truth IDs, attributes and numeric columns consistently. It keeps neighbor order and original query order. The original-application-ID mappings accompany the prepared output. For raw SIFT conversion and graph construction, follow the baseline guide.
 
-For a new dataset, exhaustive FP64 filtered truth can be generated before reordering
+## Run and validate the complete batch
 
-```bash
-python scripts/make_truth.py \
-  --dataset data/original \
-  --query-dnf data/original/query.dnf \
-  --output artifacts/original_truth.i64
-```
-
-Add `--numeric data/original/numeric.bin` when needed. This CPU utility evaluates each predicate over the entire base and scores every eligible vector using FP64 squared L2. It breaks exact distance ties by original ID and writes `-1` for missing results. It can take substantial time for broad filters.
-
-The preserved SIFT preparation helper converts SIFT `.fvecs` or `.fbin`, trains coarse centroids, and constructs a graph
+Each command uses two warmups, five timed repetitions and a fresh output directory. The wrapper validates every timed output and writes exact commands, per-family recall, filter violations, duplicate counts and input hashes. Its defaults require all 1M vectors and all 10K queries.
 
 ```bash
-python scripts/00_prepare_from_sift.py \
-  --raw-sift-dir data/raw-sift \
-  --dataset data/original \
-  --artifacts-dir artifacts \
-  --build-dir build \
-  --n-coarse 256 --num-tags 50 --degree 32 \
-  --intermediate-degree 64 --probes 32 --seed 42
+CUDA_VISIBLE_DEVICES=0 python scripts/run_baseline.py \
+  --config data/prepared/baseline.json \
+  --variant baseline \
+  --output runs/baseline
+
+CUDA_VISIBLE_DEVICES=0 python scripts/run_baseline.py \
+  --config data/prepared/baseline.json \
+  --variant compact \
+  --output runs/compact
 ```
 
-Place the original CSR labels in `data/original/base.spmat` and `data/original/query.spmat` before this step to preserve them. When absent, this helper generates synthetic single-label metadata. Those generated labels require an explicitly labeled synthetic benchmark. Build the intended DNF workload and its filtered truth separately using the examples below. This helper's legacy tag-only truth applies to its tag-only query inputs.
+The baseline variant defaults to `baseline/build/search_b_corrected`. Other variants default to `build/search_b_compact`. `--binary` selects an explicitly built executable. The supported wrapper variants are
 
-The GPU graph builder is also directly callable
-
-```bash
-CUDA_VISIBLE_DEVICES=0 build/build_cagra_index \
-  --dataset data/original/base.fbin \
-  --output artifacts/original_cagra.bin \
-  --degree 32 --intermediate-degree 64 --probes 32
-```
-
-The graph builder and its random or numerical behavior can produce a graph differing from the archived benchmark graph. Preserve input and graph hashes for every measured experiment.
-
-## Predicates and feature encoding
-
-The CUDA fast path supports globally numbered categorical attribute IDs, multi-valued categorical rows, conjunctions, disjunctions through bounded DNF, and finite FP32 inclusive ranges. Each DNF query contains 1–4 OR clauses. Each clause contains up to eight categorical requirements and up to two numerical ranges, combined with AND. An empty clause evaluates true. Categorical IDs must be within the base schema.
-
-Boolean values and dictionary-encoded strings can be represented by categorical IDs. Allocate distinct IDs to distinct field/value pairs, so a value named `red` in one field cannot collide with another field's dictionary. A multi-valued row stores each present attribute ID in its CSR list. An AND requires the same row to contain every requested ID. IN and contains-any can use OR clauses within the descriptor limits. Contains-all uses categorical requirements in one clause.
-
-The serving capability is bounded DNF over categorical membership and finite FP32 ranges. Full variable-length expressions, GPU NOT, nullable typed columns, and precision-preserving 64-bit integer or timestamp comparisons require further implementation. The baseline loader rejects non-finite numeric values. Encode timestamps only when their chosen representation preserves the application's required precision. Dense bitplanes scale with the number of categorical IDs, so high-cardinality schemas need separate memory planning.
-
-For example, query zero can require attributes 1 and 7. Query one can require attribute 3 with column zero in [10, 20], or attribute 9
-
-```python
-from pathlib import Path
-import sys
-sys.path.insert(0, 'scripts')
-from test_generic_predicates import write_query_dnf
-
-write_query_dnf(Path('data/original/query.dnf'), [
-    [([1, 7], [])],
-    [([3], [(0, 10.0, 20.0)]), ([9], [])],
-])
-```
-
-The outer list has one entry per query vector, in identical order. Its inner list contains OR clauses. Each clause is a pair of categorical IDs and numerical range triples. The original 10,000-query reproduction requires 10,000 such entries.
-
-## Binary formats
-
-All numbers use little-endian encoding.
-
-| File | Encoding |
+| Variant | Runtime path |
 |---|---|
-| `base.fbin`, `query.fbin` | int32 row count, int32 dimension, row-major FP32 values |
-| `base.spmat`, `query.spmat` | int64 rows, columns and nnz, int64 CSR offsets[rows+1], int32 categorical IDs[nnz], optional FP32 values[nnz] |
-| `centroids.f32` | Raw FP32[256][128], row-major |
-| `cluster_offsets.u32` | Raw uint32[257], first 0, last N, nondecreasing |
-| `truth.i64` | Raw int64[queries][10], physical IDs, -1 padding |
-| ID mapping files | Raw uint32[N] |
-| `numeric.bin` | uint32 N, uint32 columns, FP32[columns][N] in column-major/SoA order |
-| `query.dnf` | uint32 queries, then the variable-length records below |
+| `baseline` | Frozen original kernel |
+| `disabled` | New binary with row pruning and queue compaction disabled |
+| `serial` | Summary-based row pruning in the original bridge loop |
+| `compact` | Parallel proof pass and stable queue compaction for supported descriptors |
+| `numeric-safe` | Compaction for categorical-only queries, range-containing queries use the traversal fallback |
 
-Each DNF query starts with uint32 clause count. Each clause stores uint32 categorical count, that many uint32 attribute IDs, uint32 range count, and that many `(uint32 column, float32 low, float32 high)` records. Range endpoints are inclusive. Numerical columns and categorical attributes refer to the same physical row IDs as the vector data.
+All variants use width 4, itopk 64, cap 24, 32 routed seeds, emission cap 76 and 32-bit packed edges. The new modes select attribute-major masks with a 256-MiB categorical-mask budget. Local lookup and the expanded two-hop cache are disabled in this comparison. Query processing remains independent.
 
-`cagra_index.bin` uses the preserved CAGRA v6 serializer. It begins with the scalar type marker and six NumPy scalar records, followed by the row-major uint32 graph. Use the included read/write and remapping helpers to preserve this header. The native loader validates the shape against the serving specialization.
+The wrapper's serial variant runs the serial path compiled in the current compaction executable. The historical serial measurements used the preceding frozen serial executable, whose hash is recorded in the archived experiment manifests. The four-way runner below allows an explicit separate serial binary.
 
-Native predictions use raw uint32[queries][10] and sentinel `0xFFFFFFFF`. Repetition files prepend a repetition dimension. Squared distances use FP32. The wrapper's historical recall comparison uses a denominator of ten per query and accepts equal-distance boundary ties using FP64 distances. It reports short and empty result counts separately. For queries with fewer than ten eligible rows, a denominator based on available true neighbors is a separate reporting convention.
+### Interleaved four-way experiment
 
-## Construction and serving algorithm
+The runner expects the current diagnostic CLI, including seed dumps. Build its unrestricted control from the root source and create a compatible template
 
-Offline construction uses 256 geometric coarse clusters and one shared degree-32 proximity graph. Within each coarse cluster, rows are stored closest to the coarse centroid first. The router gathers seeds from this flat ordered range. There is one level of coarse clusters in this serving path.
-
-At loading time, the engine converts categorical CSR membership into exact attribute bitplanes. One bit position represents one vector ID. For attribute A, bit i is set precisely when vector i has A. Intersecting bitplanes for A and B selects rows possessing both. The bit positions represent rows, and arbitrary supported conjunctions reuse those same bitplanes. Numerical columns remain available for exact checks on the same row.
-
-The engine also builds compact categorical Bloom signatures associated with graph destinations. In the 32-bit packed edge representation, 20 bits identify the destination and 12 bits store a signature. This representation supports up to 2^20 physical vector IDs. A signature can reject an impossible categorical condition cheaply. Exact bitplane and range checks decide eligibility after a signature passes. The historical mixed setting uses these 32-bit edges. The source also supports 64-bit edges for larger or denser schemas.
-
-For each query, the GPU computes distances to the 256 coarse centroids and ranks clusters. The router examines up to 64 nearby clusters, gathers at most 16 exact eligible seeds per cluster, and stops after collecting 32 seeds. Its exact checks use the entire query predicate.
-
-A persistent GPU worker processes one query at a time. Search maintains a candidate frontier and visited structures. It expands up to four promising parents per iteration, checks their direct graph neighbors, and scores eligible new candidates. When a parent has fewer than 13 qualifying direct neighbors, selected first-hop nodes can provide two-hop bridge rows. Existing parent-specific fanout and emission budgets limit that work. The bridge loop uses one-row-ahead prefetch, compact edge checks, exact eligibility evaluation, visited checks, and frontier merging. The iteration cap is 24 in the established setting.
-
-The bridge queue also uses a 512-entry direct-mapped per-query bridge-ID cache to suppress repeated row requests. Hash collisions can evict earlier IDs. This cache is part of the frozen source. Graph search can leave the seed clusters, and graph bridges may pass through ineligible vectors to reach eligible destinations.
-
-The result contains up to ten nearest candidates discovered under these budgets. Recall measures agreement with exhaustive filtered truth. The algorithm remains approximate under fixed budgets. Correct filter enforcement is evaluated separately from nearest-neighbor recall.
-
-## Clean-extraction verification
-
-The release was extracted into a new directory and built using its own build instructions. All 17 CPU tests passed. The extracted executable then searched all one million vectors with all 10,000 queries in original order, using two warmups and five timed repetitions.
-
-| Measurement | Clean-extraction result |
-|---|---:|
-| Median caller batch time | 16.297481 ms |
-| Caller QPS | 613,592 |
-| Median resident batch time | 15.912224 ms |
-| Resident QPS | 628,448 |
-| Mean mixed Recall@10 | 88.3804% |
-| Mean one-tag Recall@10 | 96.7556% |
-| Mean two-tag AND Recall@10 | 80.0052% |
-| Filter violations across all repetitions | 0 |
-| Duplicate result IDs across all repetitions | 0 |
-
-Recall fluctuates across repetitions. The validation does not establish both historical recall floors in every run. `results/clean_extraction_validation.json` includes every timing, per-repetition correctness result and input hash. `results/verification.json` summarizes the verification environment. The original 615,292-QPS measurement remains the established historical reference.
-
-## Reproducibility and sharing
-
-The important historical SHA-256 hashes are
-
-```text
-query.fbin  9b0082b67d0ac55b4c7d42216560344567ad87ce3e75a9d5214a0762f1c15d65
-query.dnf   ed4d6a3ba1af0074f4c40203868d764d10dc3af7ec449100588b1403b6980e1a
-graph       df790cd9a160f2e03ef64d0fe1890bd4d81018da78a7eefdae11a34b24d36189
+```bash
+CUDA_VISIBLE_DEVICES=0 python scripts/run_baseline.py \
+  --config data/prepared/baseline.json --variant baseline \
+  --binary build/search_b_corrected --output runs/current-unrestricted
 ```
 
-The runner hashes every supplied input and the executable. Native manifests record the GPU and runtime configuration. Keep full raw timing records alongside recall results. Run on an idle GPU and preserve original query ordering. Use instrumented binaries for work analysis and the uninstrumented binary for reported throughput.
+Run the four-way comparison with that template
 
-The archive contains inherited copyright and SPDX notices. `THIRD_PARTY_NOTICES.md` records source attribution and the available licensing information. Project-wide licensing terms require the repository owner's choice.
+```bash
+python scripts/35_benchmark_bridge_position_masks.py \
+  --baseline-command runs/current-unrestricted/command.json \
+  --binary build/search_b_compact \
+  --profile-binary build/search_b_compact_profile \
+  --baseline-profile-binary build/search_b_profile \
+  --previous-binary build/search_b_return \
+  --previous-profile-binary build/search_b_return_profile \
+  --compaction-only --return-layout attribute --compaction-mode 1 \
+  --cap 24 --baseline-cap 24 --budget-mib 256 \
+  --gpu 0 --pairs 2 --output runs/interleaved-compact
+```
+
+The archived experiment used frozen unrestricted and serial executables captured before compaction. This command rebuilds those controls from the current root source. Each result records executable and input hashes. The published historical baseline also has its own source and runner under `baseline/`.
+
+The runner reverses variant order for the second sweep and saves every native command, timing, seed-array comparison, correctness check and separate instrumented profile. Select an idle GPU for performance measurements. Keep complete query batches in original order. For numerical controls, use the corresponding configuration and pass `--compaction-mode 2` to test the per-query range bypass.
+
+## Construction
+
+1. Build one shared degree-32 geometric graph over the base vectors. Compute 256 coarse geometric clusters. Order members of each cluster by distance to its centroid. Keep a flat offset array and stable application-ID mappings.
+2. Compile categorical CSR membership into exact per-attribute bitplanes. A bit position identifies a physical vector. Globally distinct field/value IDs encode categorical and dictionary-valued features. Keep original finite FP32 numerical columns for exact range checks.
+3. Select categorical attributes for bridge summaries using base frequencies and the configured memory budget. For every selected attribute and graph row, build a 32-bit slot word. Bit j is set when neighbor slot j contains a destination with that attribute. Store the words attribute-major for the measured configuration. An attribute directory maps schema IDs to indexed slots.
+4. Store a valid-slot word per row. For selected numerical columns, store conservative bounds over valid neighbor values. The exact evaluator decides whether an individual row satisfies a range.
+5. Store one reverse-slot byte for each forward edge. If parent u points to bridge v, this byte identifies the first slot in v's adjacency pointing back to u. A missing reverse edge uses 255. Repeated returns remain conservatively retained where another slot could match.
+
+On the original workload, all 50 attributes fit the budget. Their masks occupy 200,000,000 bytes. The attribute directory occupies 200 bytes, reverse slots 32,000,000 bytes and valid-slot words 4,000,000 bytes. Additional metadata totals 236,000,200 bytes. Tracked resident index payload grows from 646,382,100 to 882,382,300 bytes. These totals exclude query buffers, visited scratch and allocator overhead. Two numerical columns add 16,000,000 bytes of row bounds.
+
+## Inference
+
+1. Compute query distances to coarse centroids. Examine up to 64 nearby clusters. Collect up to 32 exact eligible seeds, at most 16 per cluster, using the existing centroid-ordered member view.
+2. A persistent CTA processes each query. It maintains candidate and visited state, selects up to four parents, checks direct neighbors and queues bridge requests using the established thresholds and budgets. Graph traversal may cross cluster boundaries.
+3. Before adjacency prefetch, each thread checks one queued bridge request. Intersect slot words for AND and union clause words for OR. An unindexed condition conservatively permits valid slots. A disjoint numeric bound rejects a clause. Overlapping bounds proceed to exact evaluation when the row is loaded.
+4. If the source parent has an exact current-generation visited hit, clear its recorded reverse slot. A zero possible-slot mask proves this request cannot emit a new eligible candidate. Remove that request.
+5. Warp ballots and prefix counts compact surviving requests into the original queue. Bridge IDs, reverse slots and optional parent sidecars move together. CTA synchronization protects in-place reads and writes. Survivors retain their original relative order.
+6. Process retained adjacency rows with the existing ordered bridge loop, exact predicate checks, visited insertion, emission budget, vector distances and frontier merge. The summary proof pass supplies the zero-row decision. The retained-row loop processes its original neighbor slots.
+7. Return the best ten discovered eligible candidates after the established stopping conditions or iteration cap. Restore original IDs through the supplied permutation in the application layer.
+
+For a queue `[a,b,c,d]`, suppose the conservative possible-slot masks after the visited-parent check are `[0,4,0,18]`. Stable compaction produces `[b,d]`. The original neighbor loop processes both retained rows. Same-row mask intersection also handles disjoint attributes correctly. If A appears only in slot 3 and B only in slot 19, their AND mask is zero.
+
+The gain comes from removing rejected entries before the serial bridge-consumption loop. Serial pruning and compaction both load about 523 adjacency rows per query, but compaction reduces consumed queue requests from about 1,637 to 513. The separate instrumented profile attributes 67.95% of recorded stage cycles to the bridge stage after compaction. Compaction itself occupies 7.61% and is included within that stage. Hardware DRAM attribution requires a hardware profiler.
+
+## Predicate coverage and numerical controls
+
+The GPU serving path implements categorical membership, multi-valued tags, bounded DNF and finite inclusive FP32 ranges. Each query supports 1–4 OR clauses, each containing up to eight categorical conditions and two numeric ranges. Boolean and string equality can use dictionary-encoded field/value IDs. IN and contains-any use OR within those descriptor limits. Contains-all uses AND on one row.
+
+The CPU typed-expression module additionally tests null semantics, NOT, integer precision and timestamp behavior. GPU variable-length AST evaluation, GPU null/NOT, exact int64/timestamp serving and sparse high-cardinality serving remain pending. The pruning interface can conservatively retain slots when an integrated operator has no summary. End-to-end serving of a new operator also requires its exact GPU evaluator.
+
+Mode 1 slowed the synthetic full-size numeric-only control from 330,989 to 308,535 QPS, and the mixed categorical–numeric control from 470,684 to 448,175 QPS. Mode 2 bypasses the summary pass for range-containing queries. Its corresponding results were 350,686 and 465,836 QPS. Numerical family recalls agreed across variants. The newly compiled disabled control itself has different timing from the frozen original, so the controls must accompany performance claims.
+
+## Correctness checks
+
+```bash
+python -m pytest -q scripts/test_bridge_empty_rows.py \
+  scripts/test_bridge_origin_study.py scripts/test_generic_predicates.py \
+  scripts/test_typed_predicates.py scripts/test_release_tools.py \
+  scripts/test_prepare_from_sift.py
+CUDA_VISIBLE_DEVICES=0 build/test_bridge_queue_compaction
+```
+
+The experiment's focused CPU suite passed 21 tests. The GPU suite checked 3,492,000 independent edge comparisons and 3,200 production compaction queues, reporting zero false negatives and zero mismatches. Tests include partial rows, attributes above 64, same-row conjunctions, OR, range endpoints, unindexed attributes, source-parent authorization, retained order and sidecar alignment. Portable preparation and runner tests supplement these checks. [Experiment correctness records](results/bridge_compaction/gpu_correctness.log)
+
+The historical recall denominator is ten per query, with FP64 boundary-tie handling. Short and empty result counts are reported separately. The native search remains approximate under fixed budgets.
+
+## Export validation
+
+The clean export rebuilt every documented target, including the frozen published baseline. All 32 CPU tests and five wrapper-variant subtests pass. Its GPU test passes 3,492,000 independent edge comparisons and 3,200 compaction queues with zero false negatives and zero mismatches. Packaging-time performance remains unmeasured because the GPUs had other active work. The throughput tables use the archived full-workload experiment. The validation record includes environment details, binary hashes and logs. [Export validation](results/release_validation.json)
+
+## Source provenance and attribution
+
+`SOURCE_PROVENANCE.json` records the export source hashes and baseline commit. `SHA256SUMS` checks the source package. `baseline/SOURCE_PROVENANCE.json` records the original supplied archive and its file hashes. Dataset and graph hashes accompany raw experiment summaries. Historical manifests contain absolute paths from the measurement machine. The portable commands above resolve inputs through the prepared JSON configuration.
+
+Inherited NVIDIA, cuVS and RAFT notices remain in their files. The available Apache-2.0 text is retained. Project-wide licensing terms require the repository owner's decision. [Source attribution](THIRD_PARTY_NOTICES.md)

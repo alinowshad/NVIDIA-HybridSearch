@@ -279,18 +279,77 @@ __device__ __forceinline__ void search_core(
   for (uint32_t i = threadIdx.x; i < 512; i += blockDim.x) {
     s_expanded_bridges[i] = ~0u;
   }
+#if NAVIX_REGION_LOCAL_LOOKUP
+  const auto* region_ctx = static_cast<const cuvs::neighbors::detail::FilterContext*>(
+      filter_payload.sample_filter_data());
+  if (region_ctx != nullptr && region_ctx->region_local_lookup != 0u) {
+    for (uint32_t i = threadIdx.x; i < 128u; i += blockDim.x) {
+      s_region_state[i] = 0xFFFFFFFFFFFFFFFFULL;
+    }
+  }
+#endif
 #if NAVIX_HOIST_TAG_BASE
   if (threadIdx.x == 0) {
     const auto* fctx = static_cast<const cuvs::neighbors::detail::FilterContext*>(
       filter_payload.sample_filter_data());
     const uint32_t q_global = query_id + query_id_offset;
+#if NAVIX_BRIDGE_VISIT_TRACE
+    s_bridge_trace = fctx->bridge_visit_trace;
+#endif
     s_use_generic_filter = fctx->use_generic_filter;
+#if NAVIX_BRIDGE_POSITION_MASKS
+    s_bridge_mask_words = nullptr;
+    s_bridge_mask_stride = fctx->bridge_masks.attribute_major != 0u ? fctx->generic_filter.n_base : 1u;
+    s_bridge_mask_row_stride = fctx->bridge_masks.attribute_major != 0u ? 1u : fctx->bridge_masks.num_slots;
+    s_bridge_mask_exact = 0u;
+    s_bridge_mask_words_per_row = 0u;
+#if NAVIX_BRIDGE_EMPTY_ONLY
+    s_bridge_empty_rows = fctx->bridge_empty_rows;
+#if NAVIX_BRIDGE_QUEUE_COMPACTION
+    s_bridge_compaction_active = 0u;
+    if (fctx->use_generic_filter != 0u && s_bridge_empty_rows.enabled != 0u &&
+        s_bridge_empty_rows.queue_compaction != 0u) {
+      bool categorical_only = true;
+      const auto& compact_predicate = fctx->generic_filter.query_preds[q_global];
+      for (uint32_t ci = 0u; ci < compact_predicate.num_clauses; ++ci) {
+        categorical_only &= compact_predicate.clauses[ci].num_range_clauses == 0u;
+      }
+      s_bridge_compaction_active = s_bridge_empty_rows.queue_compaction == 1u || categorical_only;
+    }
+#endif
+#endif
+#endif
     if (s_use_generic_filter != 0u) {
       s_generic_pred = fctx->generic_filter.query_preds[q_global];
+#if NAVIX_BRIDGE_POSITION_MASKS
+      const bool use_masks = fctx->bridge_masks.mode == 1u ||
+          (fctx->bridge_masks.mode == 2u && s_generic_pred.legacy_or_mode == 0u &&
+           (s_generic_pred.num_clauses > 1u || s_generic_pred.clauses[0].num_cat_attrs > 1u));
+      if (use_masks) {
+        s_bridge_mask_words = fctx->bridge_masks.words;
+#if !NAVIX_BRIDGE_EMPTY_ONLY
+        s_bridge_mask_exact = 1u;
+#endif
+        for (uint32_t ci = 0u; ci < s_generic_pred.num_clauses; ++ci) {
+          if (s_generic_pred.clauses[ci].num_range_clauses != 0u) s_bridge_mask_exact = 0u;
+          for (uint32_t ai = 0u; ai < s_generic_pred.clauses[ci].num_cat_attrs; ++ai) {
+            const uint32_t attr = s_generic_pred.clauses[ci].cat_attr_ids[ai];
+            const uint32_t slot = fctx->bridge_masks.attribute_slots == nullptr ? 0xffffffffu : fctx->bridge_masks.attribute_slots[attr];
+            s_bridge_mask_slots[ci * navix_generic::kMaxClauseCats + ai] = slot;
+            s_bridge_mask_words_per_row += slot != 0xffffffffu;
+            if (slot == 0xffffffffu) s_bridge_mask_exact = 0u;
+          }
+        }
+      }
+#endif
       s_attr_bitplanes = fctx->generic_filter.attr_bitplanes;
       s_base_num_attrs = fctx->generic_filter.base_num_attrs;
       s_graph64 = fctx->generic_filter.graph64;
       s_hop2_bloom64 = fctx->generic_filter.hop2_bloom64;
+      s_hop2_group_bloom64 = fctx->generic_filter.hop2_group_bloom64;
+      s_hop2_group_row_bloom64 = fctx->generic_filter.hop2_group_row_bloom64;
+      s_hop2_group_size = fctx->generic_filter.hop2_group_size;
+      s_hop2_group_shift = fctx->generic_filter.hop2_group_shift;
       s_generic_n_base = fctx->generic_filter.n_base;
       s_generic_words_per_attr = fctx->generic_filter.words_per_attr;
       s_use_edge64 = fctx->generic_filter.use_edge64;
@@ -306,6 +365,10 @@ __device__ __forceinline__ void search_core(
     } else {
       s_graph64 = nullptr;
       s_hop2_bloom64 = nullptr;
+      s_hop2_group_bloom64 = nullptr;
+      s_hop2_group_row_bloom64 = nullptr;
+      s_hop2_group_size = 0u;
+      s_hop2_group_shift = 0u;
       s_use_edge64 = 0u;
       const uint32_t q_tag = __ldg(&fctx->query_tags[q_global]);
       s_query_tag_bitset = fctx->tag_bitsets + static_cast<size_t>(q_tag) * 31250u;
@@ -1073,6 +1136,12 @@ __device__ __forceinline__ void search_core(
     }
 #endif
     auto source_index = to_source_index(internal_index);
+    const auto* result_ctx = static_cast<const cuvs::neighbors::detail::FilterContext*>(
+        filter_payload.sample_filter_data());
+    if (result_ctx != nullptr && result_ctx->result_id_map != nullptr &&
+        static_cast<uint64_t>(source_index) < static_cast<uint64_t>(graph_size)) {
+      source_index = static_cast<SourceIndexT>(__ldg(&result_ctx->result_id_map[source_index]));
+    }
     write_indices(base_indices_ptr, j, source_index);
   }
   if (threadIdx.x == 0 && num_executed_iterations != nullptr) {

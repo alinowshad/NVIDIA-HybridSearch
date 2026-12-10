@@ -1,0 +1,7 @@
+................................                                    [100%]
+=============================== warnings summary ===============================
+<frozen importlib._bootstrap>:533: 23 warnings
+  <frozen importlib._bootstrap>:533: DeprecationWarning: the load_module() method is deprecated and slated for removal in Python 3.15; use exec_module() instead
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+32 passed, 23 warnings, 5 subtests passed in 1.77s

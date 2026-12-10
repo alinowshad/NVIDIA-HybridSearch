@@ -24,36 +24,42 @@ class ReleaseTests(unittest.TestCase):
 
     def test_runner_leaves_native_output_creation_to_binary(self):
         import run_baseline
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            ds = root / 'dataset'
-            ds.mkdir()
-            base = np.zeros((10, 128), dtype=np.float32)
-            write_fbin(ds / 'base.fbin', base)
-            write_fbin(ds / 'query.fbin', base[:1])
-            write_spmat_csr(ds / 'base.spmat', 10, 1, np.arange(11), np.zeros(10, dtype=np.int32))
-            write_query_dnf(root / 'query.dnf', [[([0], [])]])
-            np.arange(10, dtype='<i8').tofile(root / 'truth.i64')
-            config = {'dataset': 'dataset', 'index': 'graph.bin', 'truth': 'truth.i64',
-                      'query_dnf': 'query.dnf', 'centroids': 'centroids.f32',
-                      'cluster_offsets': 'cluster_offsets.u32'}
-            for name in ('graph.bin', 'centroids.f32', 'cluster_offsets.u32', 'binary'):
-                (root / name).write_bytes(b'test')
-            (root / 'config.json').write_text(json.dumps(config))
-            def fake_run(command, **kwargs):
-                native = Path(command[command.index('--output') + 1])
-                self.assertFalse(native.exists())
-                native.mkdir()
-                (native / 'timings.json').write_text('{}')
-                np.tile(np.arange(10, dtype='<u4'), (5, 1, 1)).tofile(native / 'repetitions_ids.u32')
-            argv = ['run_baseline.py', '--config', str(root / 'config.json'),
-                    '--binary', str(root / 'binary'), '--output', str(root / 'run'),
-                    '--expected-base', '10', '--expected-queries', '1']
-            with mock.patch.object(sys, 'argv', argv), mock.patch.object(run_baseline.subprocess, 'run', side_effect=fake_run), mock.patch('builtins.print'):
-                run_baseline.main()
-            summary = json.loads((root / 'run/summary.json').read_text())
-            self.assertEqual(len(summary['correctness']), 5)
-            self.assertEqual(summary['correctness'][0]['filter_violations'], 0)
+        for variant, mode in [('baseline', 0), ('disabled', 0), ('serial', 0), ('compact', 1), ('numeric-safe', 2)]:
+            with self.subTest(variant=variant):
+                with tempfile.TemporaryDirectory() as tmp:
+                    root = Path(tmp)
+                    ds = root / 'dataset'
+                    ds.mkdir()
+                    base = np.zeros((10, 128), dtype=np.float32)
+                    write_fbin(ds / 'base.fbin', base)
+                    write_fbin(ds / 'query.fbin', base[:1])
+                    write_spmat_csr(ds / 'base.spmat', 10, 1, np.arange(11), np.zeros(10, dtype=np.int32))
+                    write_query_dnf(root / 'query.dnf', [[([0], [])]])
+                    np.arange(10, dtype='<i8').tofile(root / 'truth.i64')
+                    config = {'dataset': 'dataset', 'index': 'graph.bin', 'truth': 'truth.i64',
+                              'query_dnf': 'query.dnf', 'centroids': 'centroids.f32',
+                              'cluster_offsets': 'cluster_offsets.u32'}
+                    for name in ('graph.bin', 'centroids.f32', 'cluster_offsets.u32', 'binary'):
+                        (root / name).write_bytes(b'test')
+                    (root / 'config.json').write_text(json.dumps(config))
+                    def fake_run(command, **kwargs):
+                        if variant != 'baseline':
+                            self.assertEqual(command[command.index('--bridge-return-pruning') + 1], str(int(variant != 'disabled')))
+                            self.assertEqual(command[command.index('--bridge-queue-compaction') + 1], str(mode))
+                            self.assertEqual(command[command.index('--bridge-mask-attribute-major') + 1], '1')
+                        native = Path(command[command.index('--output') + 1])
+                        self.assertFalse(native.exists())
+                        native.mkdir()
+                        (native / 'timings.json').write_text('{}')
+                        np.tile(np.arange(10, dtype='<u4'), (5, 1, 1)).tofile(native / 'repetitions_ids.u32')
+                    argv = ['run_baseline.py', '--config', str(root / 'config.json'),
+                            '--binary', str(root / 'binary'), '--output', str(root / 'run'),
+                            '--expected-base', '10', '--expected-queries', '1', '--variant', variant]
+                    with mock.patch.object(sys, 'argv', argv), mock.patch.object(run_baseline.subprocess, 'run', side_effect=fake_run), mock.patch('builtins.print'):
+                        run_baseline.main()
+                    summary = json.loads((root / 'run/summary.json').read_text())
+                    self.assertEqual(len(summary['correctness']), 5)
+                    self.assertEqual(summary['correctness'][0]['filter_violations'], 0)
 
     def test_complete_preparation_preserves_identity_and_graph_neighbor_order(self):
         with tempfile.TemporaryDirectory() as tmp:

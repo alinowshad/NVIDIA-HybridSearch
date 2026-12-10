@@ -1,130 +1,55 @@
 {
-  "timings": {
-    "schema_version": "g0_guided_seeds_timings_v1",
-    "run_name": "source-validation-3",
-    "arm_id": "B",
-    "block_id": 0,
-    "protocol_sha256": "beaacde2de9bac7783e13c76e5f11ff30276c590a79d4abdce75a06aba59774b",
-    "seed_mode": "guided",
-    "timing_mode": "complete-batch",
-    "queries": 10000,
-    "warmup": 2,
-    "repetitions": 5,
-    "cap": 24,
-    "median_convention": "ordinary_even_length_average_of_middle_pair",
-    "median_caller_batch_ms": 16.375186,
-    "caller_batch_qps": 610680.086,
-    "median_resident_pipeline_ms": 15.9902716,
-    "resident_pipeline_qps": 625380.248,
-    "median_original_search_ms": null,
-    "original_search_qps": null,
-    "repetitions_records": [
-      {
-        "repetition": 0,
-        "caller_batch_ms": 16.430544,
-        "resident_pipeline_ms": 16.0454082,
-        "original_search_ms": null
-      },
-      {
-        "repetition": 1,
-        "caller_batch_ms": 16.375186,
-        "resident_pipeline_ms": 15.9902716,
-        "original_search_ms": null
-      },
-      {
-        "repetition": 2,
-        "caller_batch_ms": 16.351323,
-        "resident_pipeline_ms": 15.9623356,
-        "original_search_ms": null
-      },
-      {
-        "repetition": 3,
-        "caller_batch_ms": 16.437818,
-        "resident_pipeline_ms": 16.0528965,
-        "original_search_ms": null
-      },
-      {
-        "repetition": 4,
-        "caller_batch_ms": 16.316611,
-        "resident_pipeline_ms": 15.9322243,
-        "original_search_ms": null
-      }
-    ]
+  "validated_at_utc": "2026-12-10T07:57:41.636666+00:00",
+  "validation_directory": "Fresh export in a clean clone of alinowshad/NVIDIA-HybridSearch",
+  "cpu": {
+    "tests_passed": 32,
+    "runner_variant_subtests_passed": 5,
+    "log": "results/release_cpu_tests.log"
   },
-  "correctness": [
-    {
-      "repetition": 0,
-      "recall_at_10_pct": {
-        "mixed": 88.412,
-        "one_tag": 96.818,
-        "two_tag_and": 80.006
-      },
-      "filter_violations": 0,
-      "duplicate_ids": 0,
-      "short_queries": 0,
-      "empty_queries": 0
-    },
-    {
-      "repetition": 1,
-      "recall_at_10_pct": {
-        "mixed": 88.371,
-        "one_tag": 96.734,
-        "two_tag_and": 80.008
-      },
-      "filter_violations": 0,
-      "duplicate_ids": 0,
-      "short_queries": 0,
-      "empty_queries": 0
-    },
-    {
-      "repetition": 2,
-      "recall_at_10_pct": {
-        "mixed": 88.352,
-        "one_tag": 96.708,
-        "two_tag_and": 79.996
-      },
-      "filter_violations": 0,
-      "duplicate_ids": 0,
-      "short_queries": 0,
-      "empty_queries": 0
-    },
-    {
-      "repetition": 3,
-      "recall_at_10_pct": {
-        "mixed": 88.394,
-        "one_tag": 96.794,
-        "two_tag_and": 79.994
-      },
-      "filter_violations": 0,
-      "duplicate_ids": 0,
-      "short_queries": 0,
-      "empty_queries": 0
-    },
-    {
-      "repetition": 4,
-      "recall_at_10_pct": {
-        "mixed": 88.38,
-        "one_tag": 96.752,
-        "two_tag_and": 80.008
-      },
-      "filter_violations": 0,
-      "duplicate_ids": 0,
-      "short_queries": 0,
-      "empty_queries": 0
-    }
+  "gpu": {
+    "cpu_only": false,
+    "independent_edge_comparisons": 3492000,
+    "compaction_queues_checked": 3200,
+    "mask_false_negatives": 0,
+    "gpu_mismatches": 0,
+    "passed": true
+  },
+  "compiled_targets": [
+    "search_b_compact",
+    "search_b_compact_profile",
+    "search_b_return",
+    "search_b_return_profile",
+    "search_b_corrected",
+    "search_b_profile",
+    "test_bridge_queue_compaction",
+    "build_cagra_index",
+    "baseline/search_b_corrected",
+    "baseline/search_b_profile"
   ],
-  "recall_denominator": "10 per query; historical FP64 boundary-tie-aware comparison",
-  "input_sha256": {
-    "index": "df790cd9a160f2e03ef64d0fe1890bd4d81018da78a7eefdae11a34b24d36189",
-    "truth": "a97b629fc0dfe8c4da3ca36ad8f0b14eee77d3ff1d7553571eabebdef1634ef6",
-    "query_dnf": "ed4d6a3ba1af0074f4c40203868d764d10dc3af7ec449100588b1403b6980e1a",
-    "centroids": "c32f425fcc27c1cb612e269d3fd5bda06bdb542d7ff5bd49ba1472c936763d38",
-    "cluster_offsets": "5359d700f378fe767f9ff583f6c35bf133bdc4343f090fcf21c4e0f69e5ddd6b",
-    "dataset/base.spmat": "413a50a24e11637c37365da43f30b6370f617222f8f996599d64e8b619f8d380",
-    "dataset/query.fbin": "9b0082b67d0ac55b4c7d42216560344567ad87ce3e75a9d5214a0762f1c15d65",
-    "dataset/base.fbin": "5018044efb0626f87d6ec32c2d8cd708ecf9c69e44fb6502f8d574d9257e9938",
-    "dataset/query.spmat": "6cab44e5d1ce865fe59fd62785617decec837c8326dd63e5a7afb6ef0850b832"
+  "binary_sha256": {
+    "build/search_b_compact": "87a362a820f71f40fb4f4cbac3e2f8ae78f74ccf631d6599fdb58e7c26f83314",
+    "build/search_b_compact_profile": "daa3b72e442344c3087ecb1695f0ba7dcde9f959ad9d6c46d318f9d9f6268a5d",
+    "build/search_b_return": "263eed44e45476bd349f4e46b7f3ef8d273dcef20a85202cae85db4a9cc5a277",
+    "build/search_b_return_profile": "25f83a4ee9221f8064bf92e443c06bb9465a3134811e858d2f3d4cbbe7825df8",
+    "build/search_b_corrected": "d8d31b2e074a53395c2b9f58a1ff3d989d2c44ace7ca99e94b0c90d61ccaa120",
+    "build/search_b_profile": "4aa7ea70af8f79a7549caa369b5bc1d782106cb35ccc62ccf16cd20c5cdc0f48",
+    "build/test_bridge_queue_compaction": "0b20856f13d2003b5d87b59448ea9aa2bd3aeca705da89d2ecaeebdc64942977",
+    "build/build_cagra_index": "746e0c45f5d752906c2cc9d405876f226c13ace1295c227e29b18c71b4408576",
+    "baseline/build/search_b_corrected": "e785ebc0735ad1eeff1864de1bccae434739875522b7261ee6b88b1e26b19ad2",
+    "baseline/build/search_b_profile": "1b84b7f9d54bd7c8151eb682a35f2cbc780e96abf09cbb251e689d7aeb8f1499"
   },
-  "binary_sha256": "2a013e587c62209a9364c98416ade26b01f3b463dfaa93e894ddba7df9f55833",
-  "id_restoration": "offline reporting; excluded from binary caller timing"
+  "gpu_state_at_release_validation": [
+    "0, NVIDIA RTX A6000, 30 %, 6690 MiB",
+    "1, NVIDIA RTX A6000, 99 %, 27375 MiB",
+    "2, NVIDIA RTX A6000, 100 %, 42001 MiB",
+    "3, NVIDIA RTX A6000, 98 %, 35942 MiB"
+  ],
+  "release_performance_remeasurement": "Unmeasured during packaging; GPUs had other active work. Reported throughput comes from the archived full1M/10K experiment.",
+  "software": {
+    "python": "Python 3.14.4",
+    "cuda": "12.9.86",
+    "host_compiler": "GCC 13",
+    "cuda_architecture": 86
+  },
+  "data_distribution": "Dataset/index artifacts supplied separately"
 }

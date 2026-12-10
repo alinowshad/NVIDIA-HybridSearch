@@ -219,6 +219,27 @@ RAFT_DEVICE_INLINE_FUNCTION uint32_t insert_gen(unsigned team_size,
   }
   return ret;
 }
+
+template <class IdxT>
+RAFT_DEVICE_INLINE_FUNCTION uint32_t search_gen(IdxT* table,
+                                                const uint32_t bitlen,
+                                                const IdxT key,
+                                                const uint32_t gen_tag)
+{
+  if (gen_tag == 0u) return search<IdxT, 0>(table, bitlen, key);
+  const uint32_t size = get_size(bitlen);
+  const uint32_t bit_mask = size - 1u;
+  const IdxT clean_key = key & 0xFFFFFu;
+  const IdxT stamped_key = clean_key | gen_tag;
+  uint32_t index = (clean_key ^ (clean_key >> bitlen)) & bit_mask;
+  for (uint32_t probe = 0u; probe < size; ++probe) {
+    const IdxT existing = relaxed_device_load(&table[index]);
+    if (existing == stamped_key) return 1u;
+    if ((existing & 0xFFF00000u) != gen_tag) return 0u;
+    index = (index + 1u) & bit_mask;
+  }
+  return 0u;
+}
 #endif
 
 }  // namespace hashmap

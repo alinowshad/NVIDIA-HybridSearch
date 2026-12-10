@@ -32,12 +32,37 @@ struct GenericFilterData {
   const QueryPredicateDesc* query_preds{nullptr};  // [n_queries]
   const uint64_t* graph64{nullptr};                // optional [n_base * 32] (low32=id, high32=bloom32)
   const uint64_t* hop2_bloom64{nullptr};           // optional [n_base] 64-bit OR of 1-hop neighbors' tags
+  const uint64_t* hop2_group_bloom64{nullptr};     // optional [n_base, 32 / hop2_group_size] summaries
+  const uint64_t* hop2_group_row_bloom64{nullptr}; // optional [n_base] OR of the group summaries
+  uint32_t hop2_group_size{0u};                     // 0 disables group summaries, otherwise 4, 8, or 16
+  uint32_t hop2_group_shift{0u};                    // log2(hop2_group_size), precomputed for the CUDA hot path
   uint32_t n_base{0u};
   uint32_t num_attrs{0u};
   uint32_t words_per_attr{0u};                     // (n_base + 31u) / 32u
   uint32_t num_num_cols{0u};
   uint32_t use_edge64{0u};                         // 1 => read graph64 (32b ID + 32b Bloom)
+  const uint32_t* seed_view_ids{nullptr};         // optional routing-row -> physical-row permutation
 };
+
+// Extract a tile from the ordinary attribute bitplanes, including tiles that
+// start between words. The caller masks the final partial tile.
+__host__ __device__ __forceinline__ uint32_t contiguous_attr_mask(
+    const uint32_t* planes, uint32_t words_per_attr, uint32_t attr,
+    uint32_t first_row, uint32_t count) {
+  const uint32_t word = first_row >> 5u;
+  const uint32_t shift = first_row & 31u;
+  const size_t offset = static_cast<size_t>(attr) * words_per_attr + word;
+#ifdef __CUDA_ARCH__
+  uint32_t result = __ldg(planes + offset) >> shift;
+  if (shift != 0u && shift + count > 32u) {
+    result |= __ldg(planes + offset + 1u) << (32u - shift);
+  }
+#else
+  uint32_t result = planes[offset] >> shift;
+  if (shift != 0u && shift + count > 32u) result |= planes[offset + 1u] << (32u - shift);
+#endif
+  return result & (count == 32u ? 0xffffffffu : ((1u << count) - 1u));
+}
 
 __host__ __device__ __forceinline__ uint32_t hash_u32_mix(uint32_t x) {
   x ^= 0x9E3779B9u;
@@ -97,6 +122,30 @@ __host__ __device__ __forceinline__ bool eval_dnf_hop2_bloom64(
   for (uint32_t k = 0u; k < nc; ++k) {
     const uint64_t qm = pred.clauses[k].q_hop2_bloom64;
     if (qm == 0ull || ((b_hop2 & qm) == qm)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// Conservative tile summary for categorical filters. Numeric ranges are not
+// summarized here, so a range-bearing clause remains possible whenever its
+// categorical part is possible. Bloom collisions can add work but cannot drop
+// a matching row.
+__host__ __device__ __forceinline__ bool eval_generic_tile_may_match(
+    uint64_t tile_attrs,
+    const QueryPredicateDesc& pred,
+    uint32_t num_attrs) {
+  for (uint32_t clause_idx = 0u; clause_idx < pred.num_clauses; ++clause_idx) {
+    const DnfClause& clause = pred.clauses[clause_idx];
+    if (clause.num_cat_attrs == 0u) return true;
+    uint64_t required = 0ull;
+    for (uint32_t attr_idx = 0u; attr_idx < clause.num_cat_attrs; ++attr_idx) {
+      required |= generic_attr_hop2_bit64(clause.cat_attr_ids[attr_idx], num_attrs);
+    }
+    if (pred.legacy_or_mode != 0u) {
+      if ((tile_attrs & required) != 0ull) return true;
+    } else if ((tile_attrs & required) == required) {
       return true;
     }
   }

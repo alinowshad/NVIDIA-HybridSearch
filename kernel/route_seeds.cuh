@@ -1248,7 +1248,9 @@ __global__ void fast_topk_generic_gather_kernel(
   __syncwarp(0xffffffffu);
   const size_t out_slot = static_cast<size_t>(q) * kRoutedClusters + lane;
   routes[out_slot] = (lane < r_count) ? s_out_routes[warp_id][lane] : last_cid;
-  seeds[out_slot] = (lane < collected) ? s_out_seeds[warp_id][lane] : kMissingSeedId;
+  const uint32_t routed_id = (lane < collected) ? s_out_seeds[warp_id][lane] : kMissingSeedId;
+  seeds[out_slot] = routed_id != kMissingSeedId && filter_data.seed_view_ids != nullptr
+      ? __ldg(&filter_data.seed_view_ids[routed_id]) : routed_id;
 }
 
 inline cudaError_t launch_generic_guidance(

@@ -1,0 +1,133 @@
+{
+  "mixed_attribute": {
+    "baseline": {
+      "cap": 24,
+      "query_repetitions": 100000,
+      "mean_iterations": 16.71324,
+      "reaching_cap": 613,
+      "distribution": {
+        "9": 510,
+        "10": 5760,
+        "11": 5390,
+        "12": 4040,
+        "13": 2720,
+        "14": 2140,
+        "15": 1500,
+        "16": 1200,
+        "17": 29125,
+        "18": 25552,
+        "19": 11549,
+        "20": 5381,
+        "21": 2571,
+        "22": 1298,
+        "23": 651,
+        "24": 613
+      },
+      "inputs_sha256": {
+        "/data1/ali/navix-bridge-compaction_20261210/mixed_attribute/pair_1_baseline/repetitions_iters.u32": "36b32e12197a43d639bfe3a1736d614a63ea1eb67a19754774af3aa51684f136",
+        "/data1/ali/navix-bridge-compaction_20261210/mixed_attribute/pair_2_baseline/repetitions_iters.u32": "9b108acc44675e1d3f055b1b92273f9df87dc7ae81a227a273d2b3009c2cb5e0"
+      }
+    },
+    "compact_rows": {
+      "cap": 24,
+      "query_repetitions": 100000,
+      "mean_iterations": 16.70659,
+      "reaching_cap": 604,
+      "distribution": {
+        "9": 510,
+        "10": 5760,
+        "11": 5390,
+        "12": 4040,
+        "13": 2720,
+        "14": 2140,
+        "15": 1500,
+        "16": 1200,
+        "17": 29286,
+        "18": 25530,
+        "19": 11568,
+        "20": 5319,
+        "21": 2520,
+        "22": 1310,
+        "23": 603,
+        "24": 604
+      },
+      "inputs_sha256": {
+        "/data1/ali/navix-bridge-compaction_20261210/mixed_attribute/pair_1_compact_rows/repetitions_iters.u32": "ae322b37d5679be340b91b27810dc7d05629656ecfa1cf3ab47d8f8244e5a910",
+        "/data1/ali/navix-bridge-compaction_20261210/mixed_attribute/pair_2_compact_rows/repetitions_iters.u32": "04a6698109afebd8d12132c0f2d9649aa1d98e3823351e6c42bad8ad2f51ea8c"
+      }
+    }
+  },
+  "mixed_attribute_cap32": {
+    "baseline": {
+      "cap": 32,
+      "query_repetitions": 100000,
+      "mean_iterations": 16.71642,
+      "reaching_cap": 11,
+      "distribution": {
+        "9": 510,
+        "10": 5760,
+        "11": 5390,
+        "12": 4040,
+        "13": 2720,
+        "14": 2140,
+        "15": 1500,
+        "16": 1200,
+        "17": 29202,
+        "18": 25546,
+        "19": 11555,
+        "20": 5327,
+        "21": 2561,
+        "22": 1323,
+        "23": 623,
+        "24": 300,
+        "25": 148,
+        "26": 81,
+        "27": 28,
+        "28": 32,
+        "29": 2,
+        "31": 1,
+        "32": 11
+      },
+      "inputs_sha256": {
+        "/data1/ali/navix-bridge-compaction_20261210/mixed_attribute_cap32/pair_1_baseline/repetitions_iters.u32": "3c1e3a463c0f87ea2fc9df9ee4cae201acd222d3e79a603f6bd8e1f4ac6c5ef6",
+        "/data1/ali/navix-bridge-compaction_20261210/mixed_attribute_cap32/pair_2_baseline/repetitions_iters.u32": "e70ba6cceed7f1f7083c9e27a8db8f02730d94ff6c0b97e1968a9a3609c34c66"
+      }
+    },
+    "compact_rows": {
+      "cap": 32,
+      "query_repetitions": 100000,
+      "mean_iterations": 16.7139,
+      "reaching_cap": 13,
+      "distribution": {
+        "9": 510,
+        "10": 5760,
+        "11": 5390,
+        "12": 4040,
+        "13": 2720,
+        "14": 2140,
+        "15": 1500,
+        "16": 1200,
+        "17": 29318,
+        "18": 25501,
+        "19": 11541,
+        "20": 5293,
+        "21": 2548,
+        "22": 1305,
+        "23": 642,
+        "24": 293,
+        "25": 143,
+        "26": 75,
+        "27": 29,
+        "28": 30,
+        "29": 5,
+        "30": 2,
+        "31": 2,
+        "32": 13
+      },
+      "inputs_sha256": {
+        "/data1/ali/navix-bridge-compaction_20261210/mixed_attribute_cap32/pair_1_compact_rows/repetitions_iters.u32": "ed3d49ce60859641cc86444043632521633219b9e3d5df37b8e73b70ac7629c1",
+        "/data1/ali/navix-bridge-compaction_20261210/mixed_attribute_cap32/pair_2_compact_rows/repetitions_iters.u32": "d3de0c878696af1479ef68decc40dc5783483e7e915ccbb1beab719e3b6c32c5"
+      }
+    }
+  }
+}

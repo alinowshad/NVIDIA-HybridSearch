@@ -1,0 +1,9 @@
+{
+  "dataset": "dataset",
+  "index": "cagra_index.bin",
+  "truth": "truth.i64",
+  "centroids": "centroids.f32",
+  "cluster_offsets": "cluster_offsets.u32",
+  "query_dnf": "query.dnf",
+  "new_to_original": "new_to_original.u32"
+}

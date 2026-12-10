@@ -1,6 +1,8 @@
 #pragma once
 #include "diagnostic_hooks.cuh"
 #include "generic_predicate.cuh"
+#include "bridge_position_masks.cuh"
+#include "bridge_empty_rows.cuh"
 #include <neighbors/detail/cagra/jit_lto_kernels/extern_device_functions.cuh>
 #include <neighbors/detail/cagra/jit_lto_kernels/setup_workspace_impl.cuh>
 #include <neighbors/detail/cagra/jit_lto_kernels/compute_distance_impl.cuh>
@@ -98,6 +100,30 @@ struct FilterContext {
 #endif
   navix_generic::GenericFilterData generic_filter{};
   uint32_t use_generic_filter{0u};
+  const uint32_t* region_offsets{nullptr};
+  const uint32_t* region_members{nullptr};
+  const uint32_t* node_regions{nullptr};
+  const uint32_t* region_tile_offsets{nullptr};
+  const uint32_t* region_tile_row_offsets{nullptr};
+  const uint64_t* region_tile_tag_summaries{nullptr};
+  uint32_t region_count{0u};
+  uint32_t region_local_lookup{0u};
+  uint32_t region_local_tile_budget{4u};
+  uint32_t region_bridge_threshold{0u};
+  const uint32_t* result_id_map{nullptr};  // physical row -> baseline application ID
+  const uint32_t* region_tile_bitplanes{nullptr};
+  uint32_t region_tile_count{0u};
+  uint32_t region_members_contiguous{0u};
+  uint32_t region_exact_masks{0u};
+  const uint64_t* twohop_offsets{nullptr};
+  const uint32_t* twohop_candidate_ids{nullptr};
+  const uint64_t* twohop_group_offsets{nullptr};
+  const uint64_t* twohop_group_tag_summaries{nullptr};
+  uint32_t twohop_feature_cache_enabled{0u};
+  uint32_t twohop_feature_tile_size{16u};
+  navix_generic::BridgePositionMasks bridge_masks{};
+  navix_generic::BridgeEmptyRows bridge_empty_rows{};
+  navix_generic::BridgeVisitTrace bridge_visit_trace{};
 };
 
 template <> __device__ bool sample_filter<uint32_t>(uint32_t q, uint32_t id, void* data)
