@@ -157,9 +157,129 @@ On the original workload, all 50 attributes fit the budget. Their masks occupy 2
 6. Process retained adjacency rows with the existing ordered bridge loop, exact predicate checks, visited insertion, emission budget, vector distances and frontier merge. The summary proof pass supplies the zero-row decision. The retained-row loop processes its original neighbor slots.
 7. Return the best ten discovered eligible candidates after the established stopping conditions or iteration cap. Restore original IDs through the supplied permutation in the application layer.
 
-For a queue `[a,b,c,d]`, suppose the conservative possible-slot masks after the visited-parent check are `[0,4,0,18]`. Stable compaction produces `[b,d]`. The original neighbor loop processes both retained rows. Same-row mask intersection also handles disjoint attributes correctly. If A appears only in slot 3 and B only in slot 19, their AND mask is zero.
+## Parallel bridge-queue compaction in detail
 
-The gain comes from removing rejected entries before the serial bridge-consumption loop. Serial pruning and compaction both load about 523 adjacency rows per query, but compaction reduces consumed queue requests from about 1,637 to 513. The separate instrumented profile attributes 67.95% of recorded stage cycles to the bridge stage after compaction. Compaction itself occupies 7.61% and is included within that stage. Hardware DRAM attribution requires a hardware profiler.
+### What happens during a bridge expansion
+
+Suppose the current parent is vector u. Its graph row contains an edge to v, and v has an edge to x. Reading v's adjacency can discover x through the two-hop path u -> v -> x. Vector v acts as the bridge.
+
+When a parent has fewer than 13 eligible direct neighbors, the traversal can queue bridge requests. Each request identifies an adjacency row to examine. A row contains up to 32 destinations. The shared queue holds at most 128 requests per expansion. A GPU thread block, also called a CTA, handles one query at a time.
+
+Processing a request involves queue claims, adjacency prefetch, predicate checks and visited checks. Eligible new destinations can then enter the candidate buffer for distance evaluation and frontier merging. Even a request that emits zero candidates can consume time in this loop.
+
+### Build the masks and reverse-slot information
+
+For each selected categorical attribute and graph row, construction creates one unsigned 32-bit word. Bit j describes the destination in neighbor slot j of that row. Set the bit when that destination carries the attribute. A vector with several attributes contributes its slot bit to each corresponding attribute word.
+
+For example, the construction operation is
+
+```text
+for each graph row v
+    for each valid neighbor slot j
+        x = neighbor of v in slot j
+        for each indexed attribute carried by x
+            masks[attribute][v] |= 1 << j
+```
+
+The measured layout is attribute-major. All row words for one indexed attribute are contiguous. A directory maps application attribute IDs to their indexed positions. Construction selects attributes by descending base-data frequency, resolves frequency ties by attribute ID, and then sorts the selected IDs for storage. The memory budget controls how many attributes receive words.
+
+A query combines these existing words at runtime. AND intersects words, and OR unions them. For bounded DNF, intersect the conditions within each clause, then union the clause results. Every bit refers to a single destination in a particular graph row. Attribute combinations share the same words.
+
+Construction also records a reverse-slot byte for every forward edge. For an edge u -> v, scan v's row for the first destination equal to u. Store that slot number. Store 255 when the reverse edge is absent. If the reverse destination occurs several times, the additional copies remain possible.
+
+During search, an exact hit in the current visited generation authorizes clearing the source parent's reverse slot. The queued request receives a usable reverse slot only after that check succeeds. Otherwise its reverse byte is 255, which leaves the mask intact.
+
+For selected numerical columns, construction stores minimum and maximum values over each row's valid destinations. A requested inclusive range disjoint from these bounds proves that clause empty. Overlapping bounds leave the destinations possible until the exact evaluator checks their original values.
+
+At one million rows, each indexed categorical attribute costs 4 MB. The measured 50-attribute configuration adds 200,000,000 bytes of categorical words, 32,000,000 bytes of reverse slots, 4,000,000 bytes of valid-slot words and a 200-byte directory. The total is 236,000,200 additional resident bytes. Two indexed FP32 numerical columns add another 16,000,000 bytes of bounds.
+
+### Worked example for a conjunction and a visited parent
+
+The query requests red AND ball. Consider the following first eight destinations of bridge row v. The remaining 24 slots carry neither requested attribute.
+
+| Neighbor slot | Destination | Has red | Has ball |
+|---|---|---|---|
+| 0 | 41 | Yes | No |
+| 1 | 57 | No | Yes |
+| 2 | Source parent u | Yes | Yes |
+| 3 | 93 | Yes | No |
+| 4 | 108 | No | No |
+| 5 | 120 | No | No |
+| 6 | 135 | No | No |
+| 7 | 150 | No | No |
+
+Write the low eight bits with slot 0 on the right
+
+```text
+red mask                00001101
+ball mask               00000110
+red AND ball            00000100
+```
+
+Only slot 2 satisfies both attributes. The source parent u has an exact current-generation visited hit, and the reverse-slot byte identifies slot 2. Clearing this authorized bit gives
+
+```text
+possible new matches    00000000
+```
+
+The request can be removed before loading v's adjacency. Its only eligible destination has already been visited.
+
+If destination 120 in slot 5 also carried both attributes, the intersection would be 00100100. Clearing slot 2 would leave 00100000. The request would survive, and its adjacency would be processed by the exact traversal.
+
+An empty predicate mask gives a second reason to remove a request. If red occurs only in slot 0 and ball occurs only in slot 1, their intersection is zero immediately. The complete conjunction has zero matching destinations in that row.
+
+### Pack surviving requests on the GPU
+
+The GPU performs a parallel proof pass over the queued requests before the bridge prefetch loop begins.
+
+1. Each thread loads one request and its reverse-slot byte. It evaluates the query's possible-slot mask and clears the authorized source-parent bit.
+2. The thread keeps the request when at least one possible slot remains.
+3. A warp ballot collects the keep decisions from 32 threads into one word. Population counts give each surviving thread its position among the survivors in its warp.
+4. Counts from preceding warps give the warp's starting output position. Adding the two counts gives a stable destination in the compacted queue.
+5. Threads write surviving bridge IDs and reverse-slot bytes to those positions. Optional source-parent sidecars move with their requests.
+6. CTA barriers protect in-place reads and writes. Each CTA-sized input chunk is read before writes begin, and the next chunk begins after the previous writes finish.
+7. The CTA publishes the surviving queue length. The bridge loop then claims requests from this shorter queue.
+
+For example, four requests can produce the following decisions
+
+| Original position | Bridge request | Remaining possible-slot mask | Compacted position |
+|---|---|---|---|
+| 0 | a | 0 | Removed |
+| 1 | b | 4, meaning slot 2 | 0 |
+| 2 | c | 0 | Removed |
+| 3 | d | 18, meaning slots 1 and 4 | 1 |
+
+The queue becomes [b, d]. Surviving requests retain their relative order. The retained-row path bypasses a second summary evaluation and runs the ordinary neighbor-slot loop with exact predicates, visited insertion, emission budgets, vector distances and frontier maintenance.
+
+### Why this increased QPS
+
+Serial pruning already removed many adjacency loads. It still claimed and handled rejected requests individually inside the bridge loop. Parallel compaction pays for the proof checks together and removes rejected requests before the bridge-consumption loop reaches them.
+
+The following archived measurements use all 1,000,000 SIFT vectors and all 10,000 original-order mixed queries on an RTX A6000. Search uses width 4, itopk 64, cap 24, 32 routed seeds and emission cap 76. Caller times are medians from ten timed repetitions per variant. Work counters come from separate instrumented launches.
+
+| Configuration | Caller QPS | Caller batch ms | Bridge adjacency loads/query | Consumed queue requests/query |
+|---|---:|---:|---:|---:|
+| Fresh unrestricted baseline | 574,116 | 17.418 | 1,646.57 | 1,636.14 |
+| Serial pruning | 579,405 | 17.259 | 522.56 | 1,636.87 |
+| Parallel compaction | 861,731 | 11.605 | 523.55 | 513.34 |
+
+Serial pruning and compaction issue almost identical numbers of adjacency loads. The large timing difference accompanies the shorter bridge-consumption queue and parallel proof pass. Against the fresh baseline, compaction saves 5.814 ms and increases caller throughput by 50.10%. The established historical reference remains the separately recorded 615,292-QPS measurement.
+
+The enabled profile tests 1,757.56 queued requests and removes 1,133.61 per query. Of those removals, 995.67 per query require the source-parent return proof. This rule captures a query-dependent source of wasted work using the parent already known to the traversal.
+
+The proof pass checks the queued requests before the retained-row loop reaches its emission limit. Some surviving requests can therefore remain unconsumed. The one-row-ahead prefetch also causes issued adjacency loads to exceed consumed rows. Requested, tested, removed, loaded and consumed counters each describe a different stage of this pipeline.
+
+The bridge stage accounts for 67.95% of recorded instrumented stage cycles after compaction. The compaction interval occupies 7.61% and lies inside that bridge interval. These are per-CTA clock-interval measurements. Logical adjacency-byte counters record issued graph reads. Hardware DRAM traffic requires hardware profiling.
+
+### Correctness and measured limits
+
+A request is removed only when the conservative mask is zero after clearing an authorized source-parent slot. Any eligible destination omitted by this decision is therefore the already-visited parent. An unindexed categorical condition contributes all possible slots, allowing another condition in the same AND to establish emptiness. Overlapping numerical bounds keep possible slots for exact evaluation. The exact row predicate remains authoritative for emitted candidates.
+
+Fixed-input GPU tests checked 3,492,000 independent edge comparisons and 3,200 compaction queues, with zero false negatives and zero mismatches. The queues include partial lengths, several CTA sizes and sidecar checks. Full searches use atomic bridge claims and candidate reservations, so independent launches can produce different result IDs. Archived comparisons quantify the baseline's own run-to-run variation.
+
+At the measured cap-24 operating point, one-tag recall is 96.7720% and two-tag recall is 80.0008%. The required two-tag floor is 80.016%. Batch time is 11.605 ms against a 10.00-ms goal. All 200 timed batches across the experiment's mixed and numerical controls had zero filter violations and zero duplicate IDs.
+
+Predicate type also affects the payoff. Compaction mode 1 records 308,535 QPS for the synthetic numeric-only workload and 448,175 QPS for the synthetic categorical-numeric workload. Their fresh baselines record 330,989 and 470,684 QPS. Numerical summaries often overlap the requested range and retain many requests. Mode 2 therefore uses compaction for categorical-only queries and bypasses summary pruning for range-containing queries. The existing GPU serving interface supports categorical membership, bounded DNF and finite inclusive FP32 ranges. GPU variable-length expression evaluation, null/NOT, precision-preserving int64/timestamp evaluation and sparse high-cardinality serving remain pending.
 
 ## Predicate coverage and numerical controls
 
